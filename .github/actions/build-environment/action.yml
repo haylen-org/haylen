@@ -213,8 +213,8 @@ runs:
             echo "never"
           fi
         }
-        # CPM downloads its own script first, which `cpm.cmake` pins with its SHA-256, and CMake skips that download only for a file of that hash, so any job that lacks it saves it.
-        bash "$caches" restore "tools/cpm-${{ hashFiles('engine/cmake/cpm.cmake') }}" missing .cache/cpm/cpm
+        # CPM downloads its own script first, which `cpm.cmake` pins with its SHA-256, and CMake skips that download only for a file of that hash, so any job whose CMake downloaded it saves it, while a job that runs no CMake of the engine has none to save.
+        bash "$caches" restore "tools/cpm-${{ hashFiles('engine/cmake/cpm.cmake') }}" downloaded .cache/cpm/cpm
         # The identities that CPM gives the pins follow the version of CPM too, so the lists of the sources follow `cpm.cmake` with the pins.
         python "${{ github.action_path }}/../caches/sources.py" restore "${{ runner.os }}" "${{ hashFiles('engine/cmake/cpm.cmake', 'engine/cmake/haylen-dependencies.cmake', 'engine/cmake/patches/**') }}"
         if [ -n "${{ inputs.dependencies }}" ]; then
