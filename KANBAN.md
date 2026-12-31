@@ -30051,7 +30051,7 @@ Nenhum aparelho do dono tem placa Mali, e muito celular Android tem. O AWS Devic
 
 **Livres na consulta de 31/12:** Pixel 6 Pro (Mali-G78), Pixel Tablet (Mali-G710), Pixel 8a e Pixel 9 Pro XL (Mali-G715). A rodada confirma o modelo da placa. Todos são rápidos, então não dizem se um celular barato roda liso. O Redmi Note 13 (Mali-G57), usado antes, não estava na lista.
 
-**A rodada:** uma só, depois que os consertos da comparação entrarem, com o Pixel 6 Pro e o Pixel 8a. O custo é de cerca de US$ 0,17 por minuto de aparelho, de US$ 5 a 10 no total, e espera o sim do dono.
+**A rodada:** uma só, depois que os consertos da comparação entrarem, com o Pixel 6 Pro e o Pixel 8a. O custo é de cerca de US$ 0,17 por minuto de aparelho, de US$ 5 a 10 no total. O dono autorizou até US$ 10 em 31/12.
 
 #### Acceptance criteria
 
