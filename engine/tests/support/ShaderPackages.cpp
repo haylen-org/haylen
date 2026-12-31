@@ -51,9 +51,11 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
 graphics::ShaderPackageWriter::Contents ShaderPackages::withStages(std::size_t count, std::uint8_t target) {
     constexpr std::size_t kStageBytes = 4096;
     graphics::ShaderPackageWriter::Contents contents = small();
+    // A target that the package lacks takes the place of Metal, so the package always holds two languages with a source of their own each.
     if (std::ranges::find(contents.targets, target) == contents.targets.end()) {
-        const graphics::ShaderPackage::Interface declared = contents.interfaces.front();
-        contents = withTarget(target, {}, {declared.blocks.front(), declared.textures.front(), declared.samplers.front()});
+        contents.targets.front() = target;
+        contents.sources.front().target = target;
+        contents.programs.front().codes.front().target = target;
     }
 
     const auto place = static_cast<std::size_t>(std::ranges::find(contents.targets, target) - contents.targets.begin());
