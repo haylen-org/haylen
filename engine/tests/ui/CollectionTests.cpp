@@ -1803,6 +1803,25 @@ TEST_F(CollectionTest, FitsGridLanesToTheMinimumCellSizeAndCellsToTheAspect) {
     EXPECT_NEAR(getItemBounds(list, static_cast<std::size_t>(lanes)).y, area.y + lane * 1.5F + 20.0F, 1.0F);
 }
 
+// A person who turns the phone goes on where they were: the item at the top of the view stays there while the grid fits more lanes, and again as it fits fewer.
+TEST_F(CollectionTest, KeepsItsPlaceWhileTheLanesChange) {
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "width": 330, "height": 600, "layout": "grid", "minCellSize": 150, "gap": 0, "types": {"tile": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(400));
+    list.scrollTo(200, {.align = Collection::ScrollAlign::Start, .offset = 0.0F, .animated = false});
+    frames(4);
+    ASSERT_NEAR(getItemBounds(list, 200).y, list.getBounds().y, 1.0F);
+    for (const float width : {640.0F, 330.0F}) {
+        gui->set("list", {{"width", width}});
+        frames(3);
+        EXPECT_NEAR(getItemBounds(list, 200).y, list.getBounds().y, 1.0F) << width;
+    }
+
+    gui->set("list", {{"lanes", 5}, {"minCellSize", 0}});
+    frames(3);
+    EXPECT_NEAR(getItemBounds(list, 200).y, list.getBounds().y, 1.0F);
+}
+
 TEST_F(CollectionTest, SticksToTheEndAsItemsArrive) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "stickToEnd": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
     Collection& list = gui->getCollection("list");

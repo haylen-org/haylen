@@ -515,6 +515,7 @@ class Collection : public Component {
     [[nodiscard]] std::optional<std::size_t> findSticky() const;
     [[nodiscard]] std::optional<Hold> findHold() const;
     void holdView();
+    void keepPlace();
     void restoreHold();
 
     void release(const std::shared_ptr<CollectionCell>& cell);

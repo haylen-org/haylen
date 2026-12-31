@@ -1,10 +1,12 @@
 #include "haylen/ui/Collection.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/input/Input.hpp"
@@ -163,8 +165,10 @@ void Collection::restoreKeptPlace() {
 
 // A change of the arrangement or of the types arranges the items again, and a change of the types, the placeholder or the layout builds the table of types again.
 void Collection::completeProperties(const PropertyReader& reader) {
-    for (const std::string_view property : {"axis", "layout", "lanes", "minCellSize", "cellAspect", "gap", "padding", "types", "placeholder"}) {
-        layoutDirty = layoutDirty || reader.has(property);
+    const std::array<std::string_view, 9> arranging{"axis", "layout", "lanes", "minCellSize", "cellAspect", "gap", "padding", "types", "placeholder"};
+    if (std::ranges::any_of(arranging, [&reader](std::string_view property) { return reader.has(property); })) {
+        keepPlace();
+        layoutDirty = true;
     }
 
     typesChanged = typesChanged || reader.has("types") || reader.has("placeholder") || reader.has("layout");
@@ -245,6 +249,7 @@ void Collection::rebuildTypes() {
 }
 
 void Collection::setTypes(core::Json definitions) {
+    keepPlace();
     typeDefinitions = std::move(definitions);
     typesChanged = true;
     layoutDirty = true;
@@ -725,13 +730,17 @@ double Collection::getViewStart() const noexcept {
 }
 
 void Collection::updateGeometry(Context& context, float cross) {
-    rebuildTypes();
     const float fallback = context.getMetric(Theme::Metric::ListRowHeight);
+    const float spacing = getGap(context);
+    if (fallback != estimateFallback || cross != crossLength || spacing != gapLength) {
+        keepPlace();
+    }
+
+    rebuildTypes();
     if (fallback != estimateFallback) {
         setEstimates(fallback);
     }
 
-    const float spacing = getGap(context);
     if (cross != crossLength || spacing != gapLength) {
         crossLength = cross;
         gapLength = spacing;
@@ -953,6 +962,13 @@ void Collection::holdView() {
     }
 
     hold = findHold();
+}
+
+// The view holds its item also while the lines move for another reason than the items, such as a grid that fits more lanes once the person turns the phone. The lines still stand as they drew, so nothing arranges here.
+void Collection::keepPlace() {
+    if (!hold && renderedFrame > 0 && !layoutDirty && !sizes->needsArrange()) {
+        hold = findHold();
+    }
 }
 
 void Collection::restoreHold() {
