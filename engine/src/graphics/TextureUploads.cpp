@@ -39,6 +39,13 @@ void TextureUploads::stageRegion(const std::shared_ptr<TextureResource>& resourc
         add(resource);
     }
 
+    // The newer pixels of a region inside the one patch that waits, such as a glyph on a page that is new in the frame, take their place there, so nothing has to settle.
+    if (staged.patches.size() == 1 && staged.patches.front().region.merged(region) == staged.patches.front().region) {
+        const TextureResource::StagedPatch& patch = staged.patches.front();
+        copy(format, region, {pixels, rowBytes, region}, getRows(format, staged.pixels, patch.region, patch.offset));
+        return;
+    }
+
     // Regions that change the same pixels again and again in one frame hold no more than twice the memory of the layer.
     const std::size_t mostBytes = 2 * gpu::ImageInfo::getRegionBytes(format, resource->width, resource->height);
     const std::size_t mostPatches = 2 * std::max(staged.settled, kSettledPatches);

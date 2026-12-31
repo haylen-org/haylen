@@ -112,7 +112,7 @@ bool GlyphAtlas::grow(int side) {
     page->pixels = std::move(grown);
     page->width = nextWidth;
     page->height = nextHeight;
-    page->changed = graphics::Device::Region{0, 0, nextWidth, nextHeight};
+    page->changed.assign(1, {0, 0, nextWidth, nextHeight});
     return true;
 }
 
@@ -264,31 +264,57 @@ int GlyphAtlas::getStride(const Waiting& entry) const noexcept {
     return findPage(entry.page)->width;
 }
 
-void GlyphAtlas::markChanged(const Waiting& entry) noexcept {
-    Page& page = *findPage(entry.page);
-    page.changed = page.changed ? page.changed->merged(entry.region) : entry.region;
+std::int64_t GlyphAtlas::getArea(graphics::Device::Region region) noexcept {
+    return static_cast<std::int64_t>(region.width) * region.height;
 }
 
-// A page changes in place, so the glyphs that the draws of a frame add upload once, as the smallest region that holds them, while a page that grew becomes a new texture.
+// Neighbors on a shelf join into one region, while glyphs far apart, such as a new one and the exact field of an earlier one, keep regions of their own and never send the page between them. Past the most regions, a glyph joins the one that grows least.
+void GlyphAtlas::markChanged(const Waiting& entry) {
+    std::vector<graphics::Device::Region>& changed = findPage(entry.page)->changed;
+    auto nearest = changed.end();
+    std::int64_t least = 0;
+    for (auto region = changed.begin(); region != changed.end(); ++region) {
+        const std::int64_t wasted = getArea(region->merged(entry.region)) - getArea(*region) - getArea(entry.region);
+        if (nearest == changed.end() || wasted < least) {
+            nearest = region;
+            least = wasted;
+        }
+    }
+
+    const bool joins = nearest != changed.end() && (least <= getArea(entry.region) || changed.size() >= kMostRegions);
+    if (joins) {
+        *nearest = nearest->merged(entry.region);
+    } else {
+        changed.push_back(entry.region);
+    }
+}
+
+// A page changes in place, so the glyphs that the draws of a frame add upload once, as the regions that hold them, while a page that grew becomes a new texture.
 void GlyphAtlas::upload() {
     for (Page& page : pages) {
-        if (!page.changed) {
+        if (page.changed.empty()) {
             continue;
         }
 
         if (page.texture.getWidth() == page.width && page.texture.getHeight() == page.height) {
-            device.updateTexture(page.texture, std::span(reinterpret_cast<const std::uint8_t*>(page.pixels.data()), page.pixels.size() * sizeof(std::uint16_t)), *page.changed);
+            const std::span<const std::uint16_t> pixels(page.pixels);
+            const std::size_t rowBytes = static_cast<std::size_t>(page.width) * sizeof(std::uint16_t);
+            for (const graphics::Device::Region region : page.changed) {
+                const std::size_t first = (static_cast<std::size_t>(region.y) * static_cast<std::size_t>(page.width)) + static_cast<std::size_t>(region.x);
+                const std::span<const std::uint16_t> rows = pixels.subspan(first);
+                device.updateTextureRegion(page.texture, 0, std::span(reinterpret_cast<const std::uint8_t*>(rows.data()), rows.size_bytes()), region, rowBytes);
+            }
         } else {
             page.texture = device.createDynamicDistanceTexture(page.width, page.height, page.pixels, {.filter = graphics::Texture::Filter::Linear});
         }
 
-        page.changed.reset();
+        page.changed.clear();
     }
 }
 
 void GlyphAtlas::refill() {
     for (Page& page : pages) {
-        page.changed = graphics::Device::Region{0, 0, page.width, page.height};
+        page.changed.assign(1, {0, 0, page.width, page.height});
     }
 
     upload();

@@ -104,7 +104,7 @@ class GlyphAtlas final {
     // The pixels of the page of a glyph from the top left corner of its place, and the pixels from one row to the next.
     [[nodiscard]] std::span<std::uint16_t> getPixels(const Waiting& entry) noexcept;
     [[nodiscard]] int getStride(const Waiting& entry) const noexcept;
-    void markChanged(const Waiting& entry) noexcept;
+    void markChanged(const Waiting& entry);
 
     [[nodiscard]] std::vector<Waiting>& getWaiting() noexcept {
         return waiting;
@@ -139,9 +139,14 @@ class GlyphAtlas final {
         // The last frame that drew from the page or gave it a glyph.
         std::uint64_t frame = 0;
 
-        // The smallest region that holds what changed since the last upload.
-        std::optional<graphics::Device::Region> changed{};
+        // The regions that hold what changed since the last upload, in the order the changes came.
+        std::vector<graphics::Device::Region> changed{};
     };
+
+    // The most regions of a page that one upload sends, each a write of its own on the GPU.
+    static constexpr std::size_t kMostRegions = 64;
+
+    [[nodiscard]] static std::int64_t getArea(graphics::Device::Region region) noexcept;
 
     // The next power of two, at most the largest side of a texture. The text program moves a point of a glyph to an exact place of the page, which a side of a power of two keeps exact.
     [[nodiscard]] static int roundUp(int side, int most) noexcept;

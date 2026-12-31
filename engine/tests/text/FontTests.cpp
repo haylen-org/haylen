@@ -307,7 +307,7 @@ TEST(FontTest, GrowsTheAtlasWhenGlyphsDoNotFit) {
     }
 }
 
-// Every draw that adds glyphs hands the atlas to the device, and the frame sends to the GPU once, in place, the smallest region that holds the glyphs of every draw.
+// Every draw that adds glyphs hands the atlas to the device, and the frame sends to the GPU once, in place, regions of neighbors that together take no more than the smallest one that holds the glyphs of every draw.
 TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     test::EngineFixture fixture;
     fixture.frames(1);
@@ -318,6 +318,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     const std::uint64_t image = page.getResource()->getImage().id;
 
     std::optional<math::Rect2D> added;
+    int drawn = 0;
     for (const char* line : {"Harbor", "Lighthouse", "Quay 42", "Market", "Pier & dock", "Zephyr"}) {
         const std::shared_ptr<const text::Layout> layout = font.layout(line, {.size = 24.0F});
         ASSERT_NE(layout, nullptr);
@@ -327,6 +328,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
             }
 
             added = added ? added->merged(glyph.source) : glyph.source;
+            ++drawn;
         }
 
         font.sync();
@@ -336,8 +338,10 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     ASSERT_TRUE(added.has_value());
     const auto regionBytes = static_cast<std::size_t>(added->width * added->height) * sizeof(std::uint16_t);
     const std::size_t pageBytes = static_cast<std::size_t>(page.getWidth() * page.getHeight()) * sizeof(std::uint16_t);
-    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
-    EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, regionBytes);
+    EXPECT_GT(fixture.device().getGpu().getLastFrame().imageWrites, 0);
+    EXPECT_LT(fixture.device().getGpu().getLastFrame().imageWrites, drawn / 2);
+    EXPECT_GT(fixture.device().getGpu().getLastFrame().imageWriteBytes, 0U);
+    EXPECT_LE(fixture.device().getGpu().getLastFrame().imageWriteBytes, regionBytes);
     EXPECT_LT(regionBytes, pageBytes);
     EXPECT_EQ(font.getPage(0).getResource()->getImage().id, image);
 

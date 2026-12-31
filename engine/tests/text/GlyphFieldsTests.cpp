@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <future>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -17,6 +18,8 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/text/FontFace.hpp"
 #include "haylen/text/FontFormat.hpp"
 #include "haylen/text/Layout.hpp"
@@ -183,6 +186,52 @@ TEST_F(GlyphFieldsTest, SharpensAGlyphInItsPlace) {
         EXPECT_LT(total / static_cast<float>(exact->distances.size()), 0.15F) << waiting[index].glyph;
         EXPECT_LT(strayed, 0.25F) << waiting[index].glyph;
     }
+}
+
+// The first and the last glyph of a page change in one frame, and the GPU takes those two and never the page between them. Neighbors on one shelf share a region.
+TEST_F(GlyphFieldsTest, SendsOnlyTheGlyphsThatChanged) {
+    std::optional<FontFile> opened = FontFile::read(FontFormat::Decoded{.bytes = {}, .face = std::make_shared<SquareFace>(kFirstIdeograph, kIdeographs)});
+    ASSERT_TRUE(opened.has_value());
+    const auto file = std::make_shared<const FontFile>(std::move(*opened));
+    constexpr float kScale = 0.48F;
+    graphics::Device& device = fixture.engine().getGraphics();
+    GlyphAtlas atlas(device, file, kScale, kSpread, 1024, fields);
+    constexpr std::uint32_t kGlyphs = 200;
+    for (std::uint32_t glyph = 1; glyph <= kGlyphs; ++glyph) {
+        const std::optional<DistanceField> box = DistanceField::measure(*file, glyph, kScale, kSpread);
+        ASSERT_TRUE(box.has_value());
+        static_cast<void>(atlas.add(glyph, *box));
+    }
+
+    const std::vector<GlyphAtlas::Waiting> places = atlas.getWaiting();
+    fields->fill(atlas);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !fields->isWaiting(); }));
+    atlas.upload();
+    std::vector<gpu::Device::ImageWrite> writes;
+    static_cast<void>(device.gatherUploads(writes));
+    device.finishUploads();
+
+    // clang-format off
+    const auto send = [&](std::initializer_list<std::size_t> glyphs) {
+        for (const std::size_t glyph : glyphs) {
+            atlas.markChanged(places[glyph]);
+        }
+
+        atlas.upload();
+        writes.clear();
+        const std::size_t bytes = device.gatherUploads(writes);
+        device.finishUploads();
+        return bytes;
+    };
+    // clang-format on
+    const auto glyphBytes = static_cast<std::size_t>(places.front().region.width) * static_cast<std::size_t>(places.front().region.height) * sizeof(std::uint16_t);
+    EXPECT_EQ(send({0, kGlyphs - 1}), 2 * glyphBytes);
+    ASSERT_EQ(writes.size(), 2U);
+    EXPECT_EQ(writes.front().region, places.front().region);
+    EXPECT_EQ(writes.back().region, places.back().region);
+
+    EXPECT_LT(send({0, 1, 2}), 4 * glyphBytes);
+    EXPECT_EQ(writes.size(), 1U);
 }
 
 // The workers stay busy until the font reads another file, so the fields of the earlier file build only after it left. Their tasks keep that file until they end, what they built reaches nothing, and the fields of the next file build after them.

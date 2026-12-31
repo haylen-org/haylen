@@ -972,6 +972,15 @@ TEST(DeviceTest, UploadsRegionsFromTheirOwnPixelsAlone) {
     const std::array<std::uint8_t, 8> column{1, 1, 1, 1, 2, 2, 2, 2};
     EXPECT_TRUE(std::ranges::equal(gpu.getLastWrites().front().pixels, std::as_bytes(std::span(column))));
     EXPECT_THROW(device.updateTextureRegion(texture, 0, rows, {4, 4, 1, 3}, 8), std::invalid_argument);
+
+    // A region of a texture that still waits whole takes its place in those pixels, so the texture reaches the GPU in one write.
+    const graphics::Texture fresh = device.createDynamicTexture(4, 4, math::Color::white());
+    device.updateTextureRegion(fresh, 0, std::vector<std::uint8_t>(4, 7), {3, 3, 1, 1});
+    fixture.frames(1);
+    ASSERT_EQ(gpu.getLastWrites().size(), 1U);
+    ASSERT_EQ(gpu.getLastWrites().front().pixels.size(), 64U);
+    EXPECT_EQ(std::to_integer<int>(gpu.getLastWrites().front().pixels.back()), 7);
+    EXPECT_EQ(std::to_integer<int>(gpu.getLastWrites().front().pixels.front()), 255);
 }
 
 TEST(DeviceTest, ReportsAFullTexturePool) {
