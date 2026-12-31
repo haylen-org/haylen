@@ -52,3 +52,10 @@ class EmscriptenTest:
         (tree.folder / "CMakeCache.txt").write_text("HAYLEN_SHADERC:FILEPATH=haylen-shaderc\n", encoding="utf-8")
         assert not Emscripten.is_stale(tree.folder)
         assert tree.configured
+
+    def test_the_system_libraries_come_from_the_cache_that_emscripten_names(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Emscripten, "ROOT", tmp_path / "emsdk")
+        recorded = RecordedCommands(tmp_path, answer=lambda command: f"{tmp_path / 'cache'}\n" if command[-1] == "CACHE" else "")
+        archives = Emscripten.system_libraries(recorded.context, ["libc++"])
+        assert archives == [tmp_path / "cache" / "sysroot" / "lib" / "wasm32-emscripten" / "pic" / "libc++.a"]
+        assert recorded.commands[0][1:] == ["--pic", "build", "libc++"]

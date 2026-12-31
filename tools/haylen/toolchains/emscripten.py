@@ -35,10 +35,12 @@ class Emscripten:
 
     @staticmethod
     def system_libraries(context: ToolingContext, names: Sequence[str]) -> list[Path]:
-        """The archives of the system libraries of the SDK by their names, such as `libc++`, as position-independent code, which Emscripten builds once into its cache."""
+        """The archives of the system libraries of the SDK by their names, such as `libc++`, as position-independent code, which Emscripten builds once into its cache, the folder of the SDK or the one that `EM_CACHE` names."""
         folder = Emscripten.ROOT / "upstream" / "emscripten"
-        context.process.run([folder / ("embuilder.bat" if Host.system() == "windows" else "embuilder"), "--pic", "build", *names])
-        return [folder / "cache" / "sysroot" / "lib" / "wasm32-emscripten" / "pic" / f"{name}.a" for name in names]
+        suffix = ".bat" if Host.system() == "windows" else ""
+        context.process.run([folder / f"embuilder{suffix}", "--pic", "build", *names])
+        cache = Path(context.process.capture([folder / f"em-config{suffix}", "CACHE"]).strip())
+        return [cache / "sysroot" / "lib" / "wasm32-emscripten" / "pic" / f"{name}.a" for name in names]
 
     @staticmethod
     def installed_version() -> str | None:
