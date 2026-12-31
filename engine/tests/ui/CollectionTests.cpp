@@ -1924,6 +1924,13 @@ TEST_F(CollectionTest, RunsTheBindersOfCppForNewlyBoundCellsOnly) {
     list.scrollBy(60.0, false);
     frames(2);
     EXPECT_EQ(calls, bound + 1);
+
+    // The rows that a jump brings show what the binder writes in the same frame, as a drag of the scroll bar through a long list does in every frame.
+    for (const std::size_t row : {std::size_t{500}, std::size_t{900}, std::size_t{100}}) {
+        list.scrollTo(row, {.align = Collection::ScrollAlign::Start, .offset = 0.0F, .animated = false});
+        frames(1);
+        EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Row " + std::to_string(row + 1)))) << row;
+    }
 }
 
 } // namespace haylen::ui

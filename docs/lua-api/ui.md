@@ -4550,7 +4550,7 @@ Bindings write back. When the player changes a bound property, such as the `chec
 
 Before a cell shows another item, every part takes the values of its template again. Properties that a binder or `cell:set` changed go back to their template values. A part that the player changed, or whose changed property the template leaves out, is built again from the template. Controls keep the state the UI keeps for them, such as the knob of a toggle, by the item they show, never by the cell. So no state passes from one item to the next.
 
-A binder, which [`collection:setBinder`](#collectionsetbindertype-binder) registers, fills in what a binding cannot express. Binders and page loaders run before the GUIs draw, once per frame. Lua code may change the properties of nodes while a binder or a page loader runs, but not the items of the collection or the nodes of its GUI.
+A binder, which [`collection:setBinder`](#collectionsetbindertype-binder) registers, fills in what a binding cannot express. Page loaders and the binders of the items ahead of the view run before the GUIs draw, once per frame, and the binders of the items that a jump brings run as the collection draws. Lua code may change the properties of nodes while a binder or a page loader runs, but not the items of the collection or the nodes of its GUI.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6304,7 +6304,7 @@ bag:reload({2})
 
 Registers `binder(cell, item, index)` for the type `type`. It runs for every cell of the type that receives an item, after its bindings, with a [`UiCell`](#uicell), the item table and its index. It fills in what a binding cannot express with `cell:set`. The value `nil` removes it. An unknown type raises `The collection "<id>" has no type named "<type>".`.
 
-An item that a jump brings into view without a cell, such as a drag of the scroll bar, gets one while the GUI draws, with its bindings. When its type has a binder, the item waits for the next frame instead and shows nothing for that one frame.
+An item that a jump brings into view without a cell, such as a drag of the scroll bar, gets one while the GUI draws, with its bindings and its binder, so it shows whole in the same frame.
 
 ```lua
 local tween = require('haylen.tween')

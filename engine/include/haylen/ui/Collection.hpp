@@ -525,8 +525,8 @@ class Collection : public Component {
     [[nodiscard]] bool isMoving() const;
     [[nodiscard]] bool isCovered(const CollectionCell& cell) const;
     void releaseOutside(const Range& window, std::optional<std::size_t> sticky);
-    void bindCell(const std::shared_ptr<CollectionCell>& cell, std::size_t index, bool withBinders);
-    void bindRange(std::size_t first, std::size_t last, bool withBinders);
+    void bindCell(const std::shared_ptr<CollectionCell>& cell, std::size_t index);
+    void bindRange(std::size_t first, std::size_t last);
     void runBinders();
     void measureCells(LayoutContext& cellLayout);
     void noteContentSize();

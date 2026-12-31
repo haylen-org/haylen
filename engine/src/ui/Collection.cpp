@@ -1101,7 +1101,7 @@ void Collection::releaseOutside(const Range& window, std::optional<std::size_t> 
     // clang-format on
 }
 
-void Collection::bindCell(const std::shared_ptr<CollectionCell>& cell, std::size_t index, bool withBinders) {
+void Collection::bindCell(const std::shared_ptr<CollectionCell>& cell, std::size_t index) {
     const std::uint16_t type = sizes->getType(index);
     const bool rebinding = cell->index == index;
     cell->type.bind(*cell, *source, index, selection != Selection::None && selected[index] != 0);
@@ -1113,19 +1113,19 @@ void Collection::bindCell(const std::shared_ptr<CollectionCell>& cell, std::size
     }
 
     cell->waiting = static_cast<bool>(binders[type]);
-    if (cell->waiting && withBinders) {
+    if (cell->waiting) {
         waiting.push_back(cell);
     }
 }
 
-// Items in the range without a cell take one of their type, from its pool or built from its template. While the GUIs draw, items of a type with a binder wait for the next preparation instead, since only it may run Lua.
-void Collection::bindRange(std::size_t first, std::size_t last, bool withBinders) {
+// Items in the range without a cell take one of their type, from its pool or built from its template.
+void Collection::bindRange(std::size_t first, std::size_t last) {
     auto position = std::ranges::lower_bound(cells, first, {}, [](const std::shared_ptr<CollectionCell>& cell) { return cell->index; });
     for (std::size_t index = first; index <= last; ++index) {
         if (position != cells.end() && (*position)->index == index) {
             const std::shared_ptr<CollectionCell>& cell = *position;
-            if (cell->stale && (withBinders || !binders[sizes->getType(index)])) {
-                bindCell(cell, index, withBinders);
+            if (cell->stale) {
+                bindCell(cell, index);
             }
 
             ++position;
@@ -1133,12 +1133,12 @@ void Collection::bindRange(std::size_t first, std::size_t last, bool withBinders
         }
 
         const std::uint16_t type = sizes->getType(index);
-        if (type == SizeCache::kNoType || (!withBinders && binders[type])) {
+        if (type == SizeCache::kNoType) {
             continue;
         }
 
         std::shared_ptr<CollectionCell> cell = types->acquire(type);
-        bindCell(cell, index, withBinders);
+        bindCell(cell, index);
         position = cells.insert(position, std::move(cell)) + 1;
     }
 }
@@ -1230,10 +1230,10 @@ void Collection::prepare(Context& context) {
     releaseOutside(*findWindow(ahead, behind), sticky);
     {
         const FlagScope scope(binding);
-        bindRange(window->first, window->last, true);
+        bindRange(window->first, window->last);
 
         if (sticky) {
-            bindRange(*sticky, *sticky, true);
+            bindRange(*sticky, *sticky);
         }
 
         runBinders();
@@ -1355,7 +1355,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
     noteContentSize();
 }
 
-// Cells measured for the first time move the lines after them, so the view holds the item it shows while the window settles. Cells that a jump left behind go to the pools first, so the new items reuse them.
+// Cells measured for the first time move the lines after them, so the view holds the item it shows while the window settles. Cells that a jump left behind go to the pools first, so the new items reuse them. The binders of the items that a jump, a drag of the scroll bar or the first frame of the collection brings run here, so no row draws empty for a frame, and their code may change properties but not the items.
 void Collection::bindWindow(Context& context) {
     // The focus that the app asked for while the collection was empty lands on the first item that comes.
     if (getCount() > 0 && takeFocusRequest()) {
@@ -1368,18 +1368,23 @@ void Collection::bindWindow(Context& context) {
         const std::optional<std::size_t> sticky = findSticky();
         releaseOutside(*findWindow(cacheAhead * getMainLength(), cacheBehind * getMainLength()), sticky);
         const std::optional<Range> window = findWindow(0.0F, 0.0F);
-        bindRange(window->first, window->last, false);
+        {
+            const FlagScope scope(binding);
+            bindRange(window->first, window->last);
 
-        if (sticky) {
-            bindRange(*sticky, *sticky, false);
-        }
+            if (sticky) {
+                bindRange(*sticky, *sticky);
+            }
 
-        if (pendingFocus && *pendingFocus < getCount()) {
-            bindRange(*pendingFocus, *pendingFocus, false);
-        }
+            if (pendingFocus && *pendingFocus < getCount()) {
+                bindRange(*pendingFocus, *pendingFocus);
+            }
 
-        if (lift) {
-            bindRange(lift->index, lift->index, false);
+            if (lift) {
+                bindRange(lift->index, lift->index);
+            }
+
+            runBinders();
         }
 
         measureCells(cellLayout);
