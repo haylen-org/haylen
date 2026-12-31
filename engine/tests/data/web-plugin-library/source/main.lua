@@ -6,7 +6,9 @@ local log = require('haylen.log')
 local plugin = require('loaded-part')
 local scene = require('haylen.scene')
 
-async.spawn(function()
+local LibraryCheck = {}
+
+function LibraryCheck.ask()
     local answered, answer = pcall(function()
         return plugin.doubleAsync(21):await()
     end)
@@ -16,10 +18,18 @@ async.spawn(function()
     end
 
     log.info(string.format('The engine part answered %d in frame %s.', answer.value, answer.frame > 0 and 'one or later' or 'zero'))
-end)
+end
 
-scene.push({update = function()
+-- The app starts before its first frame, so it asks in its second one, when the hook of the engine part has counted a frame.
+function LibraryCheck.update(self)
+    self.frames = self.frames + 1
+    if self.frames == 2 then
+        async.spawn(LibraryCheck.ask)
+    end
+
     if input.keyPressed('r') then
         haylen.requestRestart()
     end
-end})
+end
+
+scene.push({frames = 0, update = LibraryCheck.update})
