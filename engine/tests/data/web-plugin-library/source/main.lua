@@ -11,7 +11,7 @@ local LibraryCheck = {}
 function LibraryCheck.ask()
     local answer, failure = plugin.doubleAsync(21):await()
     if failure then
-        log.info('No engine part answered: ' .. failure.message)
+        log.info('No engine part answered: ' .. failure)
         return
     end
 
