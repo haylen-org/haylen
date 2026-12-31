@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None | US$323.04 with tax (Cost Explorer of 2026-12-30), over the limit by about US$13 | US$310 | 🔴 |
+| ⚪ | 🔶 AWS EC2 | None | US$323.04 with tax (Cost Explorer of 2026-12-30), and at most about US$50 more for the machines of that day, by the word of the owner over the limit | US$310 | 🔴 |
 | ⚪ | 🔷 Azure | None, the prepared Windows machine is off since 16:44 of 2026-12-29 | About US$20.20 (estimate) | US$25, with the US$15 that the owner released on 2026-12-28 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds and the checks of the lines, and the Windows laptop, with the engine and its tests under MSVC | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | €333.62 before tax by the consumption of Scaleway of 2026-12-30: €191 of Linux machines with their volumes and addresses and €142 of Macs | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-30 13:14, with every rented Linux machine and the second Mac deleted, while Scaleway still refuses every new machine, address and security group with a quota of 0, although its console shows the usual quotas and no open invoice, so only its support can lift that
+Last updated: 2026-12-30 23:36, with every rented Linux machine but fix31, which ends by its own timer, and the second Mac deleted, while Scaleway still refuses every new machine, address and security group with a quota of 0, although its console shows the usual quotas and no open invoice, so only its support can lift that
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-30 13:14, with every rented Linux machine and the second M
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-plugins30 | 🐧 Linux | c7a.8xlarge | Spot | us-east-1b | 2026-12-30 13:12 | 19:12 at the latest, by its own timer | The tests of the lines of the plugins and of the repairs of the day, by the word of the owner over the limit of the month | US$0.64 | |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -101,6 +101,8 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟠 | 2026-12-30 16:12 | plugins30, plugins30b to f, red30, plug30, next30 and fix31 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c7a.8xlarge, and c7a.16xlarge for plugins30f and plug30, some spot and some on demand | About 1520 min in all | At most about US$50 at the prices on demand (estimate, not billed yet) | ✅ the whole engine, address, thread, GCC, Vulkan and OpenGL of the last batch, ✅ the same of the next batch, ✅ the 35 plugins on Linux, the web and Android | Bucket haylen-ci | ✅ the first nine machines with their volumes, security groups and keys, the last one by its own timer of two hours |
+| 🟠 | 2026-12-30 20:20 | haylen-batch-windows | 🔷 Azure | 🪟 Windows, 🎮 GPU | The prepared Windows machine | 372 min | Not billed yet, at list prices of the machine | ✅ 1488 of 1489 suites of the engine, 🟠 the 3D pictures on Direct3D 12 stop at one test (KB-1169) | Local cache | ✅ stopped, its disk stays |
 | 🟢 | 2026-12-28 18:35 | haylen-batch-linux | 🟣 Scaleway | 🐧 Linux, 🤖 Android, 🎮 GPU | POP2-HC-32C-64G with a volume of 300 GB in fr-par-2 | 2617 min | About €39 with its volume and address (estimate) | ✅ the whole engine tests of every batch, 7567 and 2025 passed on the last one, ✅ the GPU tests of 2D on Vulkan and OpenGL, ✅ the apps of the phone, ✅ the test project with every control pressed, ✅ every fuzzer with a limit for one allocation and ten minutes of pictures (KB-1121) | Local cache that its trees shared | ✅ the server, its volume, its address and its security group deleted, and the lists of the zone are empty, checked at 11:19 |
 | 🟠 | 2026-12-29 04:20 | haylen-batch-linux3 | 🟣 Scaleway | 🐧 Linux, 🌐 Web | POP2-HM-32C-256G with a volume of 300 GB in pl-waw-2 | 1974 min | About €56 with its volume and address (estimate) | ✅ everything that ships in one command, 10 of 10 parts, and the same command with five broken names, ✅ the web checks with a protected release and a shader of its own, 🟠 the thread sanitizer, red only inside the GStreamer of the system (KB-1117) | Local cache that its trees shared | ✅ the server, its volume and its address deleted, and the lists of the zone are empty, checked at 10:15 |
 | 🟢 | 2026-12-29 12:46 | haylen-batch-linux5 | 🟣 Scaleway | 🐧 Linux | POP2-HC-32C-64G with a volume of 300 GB in pl-waw-2 | 1467 min | About €22 with its volume and address (estimate) | ✅ the whole engine tests of the last batch, 7565 and 2025 passed, ✅ 80 players over a secure WebSocket for 45 minutes, ✅ the input methods of Linux on X11 and Wayland, ✅ the closed plugins of Linux | Local cache that its trees shared | ✅ the server, its volume, its address and its security group deleted, and the lists of the zone are empty, checked at 10:15 |
