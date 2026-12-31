@@ -19,6 +19,7 @@
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "haylen/platform/FrameDriverClient.hpp"
 #include "haylen/platform/InputClock.hpp"
+#include "platform/LaunchOptions.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/web/Editor.hpp"
@@ -60,7 +61,7 @@ namespace haylen::platform::worker {
 
 // The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own. The check follows the early phase, whose plugins of the process carry the reason to the page.
 int Runtime::run(int argc, char** argv) {
-    if (!Player::launchProcess(core::Kernel::Phase::Early)) {
+    if (!Player::loadPlugins(LaunchOptions::parse(argc, argv).plugins) || !Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
 
