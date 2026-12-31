@@ -1231,6 +1231,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Outlines.cpp
   src/text/Pattern.cpp
   src/text/PhraseBreaker.cpp
+  src/text/PictureGlyphImage.cpp
   src/text/RangeSet.cpp
   src/text/RichText.cpp
   src/text/RichTextRegistry.cpp

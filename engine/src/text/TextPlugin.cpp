@@ -305,7 +305,7 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     // clang-format on
 }
 
-// Each face is read once, so a run of Chinese reads its font once, through the font formats like any font, and one that the system does not hand over fails for every character of the lookup that it draws. A face counts only when it reads, the engine draws its glyphs and it holds the character, so the bitmaps of an emoji face that no format of a plugin draws and a face that the platform names for a character it lacks are refused.
+// Each face is read once, so a run of Chinese reads its font once, through the font formats like any font, and one that the system does not hand over fails for every character of the lookup that it draws. A face counts only when it reads, the engine draws its glyphs and it holds the character, so a face whose pictures are in a format of its system alone and a face that the platform names for a character it lacks are refused.
 TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& client, std::span<const char32_t> codePoints, std::vector<std::string> known) const {
     SystemLookup lookup;
     std::vector<std::string> failed;
@@ -365,7 +365,8 @@ bool TextPlugin::draws(const FontFormat::Decoded& decoded, unsigned int face, ch
     }
 
     const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(decoded.bytes), face);
-    return file && file->isDrawable() && file->findGlyph(codePoint) != 0;
+    const std::uint32_t glyph = file ? file->findGlyph(codePoint) : 0;
+    return glyph != 0 && file->isDrawable(glyph);
 }
 
 // A face that the system did not hand over logs why and is asked for again after a pause, and the characters of the faces that were refused draw the missing glyph of their font.

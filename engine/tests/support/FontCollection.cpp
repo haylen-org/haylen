@@ -1,7 +1,6 @@
 #include "support/FontCollection.hpp"
 
 #include <algorithm>
-#include <array>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -39,7 +38,7 @@ std::vector<std::uint8_t> FontCollection::build(std::span<const std::vector<std:
 }
 
 // The records stay sorted by tag, as readers search them, and every table moves by the size of the record added before it.
-std::vector<std::uint8_t> FontCollection::addTable(std::span<const std::uint8_t> font, std::uint32_t tag) {
+std::vector<std::uint8_t> FontCollection::addTable(std::span<const std::uint8_t> font, std::uint32_t tag, std::span<const std::uint8_t> data) {
     const std::uint32_t tables = readBigEndian(font, 4, 2);
     std::vector<std::array<std::uint32_t, 4>> records;
     for (std::size_t record = 12; record < 12 + tables * 16; record += 16) {
@@ -47,10 +46,11 @@ std::vector<std::uint8_t> FontCollection::addTable(std::span<const std::uint8_t>
     }
 
     const std::size_t end = (font.size() + 16 + 3) & ~std::size_t{3};
-    records.push_back({tag, 0, static_cast<std::uint32_t>(end), 4});
+    records.push_back({tag, 0, static_cast<std::uint32_t>(end), static_cast<std::uint32_t>(data.size())});
     std::ranges::sort(records);
 
-    std::vector<std::uint8_t> added(end + 4, 0);
+    std::vector<std::uint8_t> added(end + ((data.size() + 3) & ~std::size_t{3}), 0);
+    std::ranges::copy(data, added.begin() + static_cast<std::ptrdiff_t>(end));
     std::copy_n(font.begin(), 12, added.begin());
     std::copy(font.begin() + 12 + tables * 16, font.end(), added.begin() + 12 + (tables + 1) * 16);
     writeBigEndian(added, 4, tables + 1, 2);
@@ -62,6 +62,28 @@ std::vector<std::uint8_t> FontCollection::addTable(std::span<const std::uint8_t>
     }
 
     return added;
+}
+
+// The table holds one strike, whose offsets give every glyph but the one an empty range.
+std::vector<std::uint8_t> FontCollection::addPicture(std::span<const std::uint8_t> font, std::uint32_t glyph, std::uint32_t glyphCount, std::span<const std::uint8_t> png, std::uint32_t pixelsPerEm) {
+    constexpr std::size_t kStrike = 12;
+    constexpr std::size_t kPictureHeader = 8;
+    const std::size_t offsets = kStrike + 4;
+    const std::size_t picture = offsets + (static_cast<std::size_t>(glyphCount) + 1) * 4;
+    std::vector<std::uint8_t> table(picture + kPictureHeader + png.size(), 0);
+    writeBigEndian(table, 0, 1, 2);
+    writeBigEndian(table, 2, 1, 2);
+    writeBigEndian(table, 4, 1, 4);
+    writeBigEndian(table, 8, kStrike, 4);
+    writeBigEndian(table, kStrike, pixelsPerEm, 2);
+    writeBigEndian(table, kStrike + 2, 72, 2);
+    for (std::uint32_t index = 0; index <= glyphCount; ++index) {
+        writeBigEndian(table, offsets + static_cast<std::size_t>(index) * 4, static_cast<std::uint32_t>((index <= glyph ? picture : table.size()) - kStrike), 4);
+    }
+
+    writeBigEndian(table, picture + 4, 0x706E6720U, 4);
+    std::ranges::copy(png, table.begin() + static_cast<std::ptrdiff_t>(picture + kPictureHeader));
+    return addTable(font, 0x73626978U, table);
 }
 
 // The horizontal header holds the ascender, the descender and the line gap from its fifth byte, and the OS/2 table the typographic three from its 69th byte, followed by the Windows ascent and descent, which count down as positive numbers.

@@ -3,10 +3,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
 
+#include "haylen/graphics/Image.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
@@ -18,6 +22,7 @@
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
+#include "text/FontFile.hpp"
 
 namespace haylen::text {
 
@@ -139,7 +144,26 @@ TEST_F(SystemFontTest, TriesAFaceAgainThatTheSystemDidNotHandOver) {
     }
 }
 
-// A face whose glyphs are bitmaps, or that lacks the character the platform named it for, is refused and never read again.
+// The emoji that a person types draws with the pictures of the emoji face of the system.
+TEST_F(SystemFontTest, DrawsThePicturesOfAnEmojiFace) {
+    const test::TemporaryDirectory directory;
+    const std::vector<std::uint8_t> letters = test::FontCollection::read("mplus-1p-regular.ttf");
+    const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(letters));
+    ASSERT_TRUE(file);
+    const std::vector<std::uint8_t> png = graphics::Image(16, 16, math::Color::white()).encodePng();
+    const std::filesystem::path path = directory.getPath() / "pictures.ttf";
+    test::TestFiles::write(path, test::FontCollection::addPicture(letters, file->findGlyph(U'世'), file->getGlyphCount(), png, 16));
+    fixture.device().addSystemFont(U"世", path);
+
+    const std::shared_ptr<FontFamily> family = defaultFamily();
+    EXPECT_TRUE(family->layout("世", {.size = 32.0F})->glyphs.empty());
+    settle();
+    const std::shared_ptr<const Layout> drawn = family->layout("世", {.size = 32.0F});
+    ASSERT_EQ(drawn->glyphs.size(), 1U);
+    EXPECT_TRUE(drawn->glyphs[0].image.isValid());
+}
+
+// A face whose glyphs are bitmaps in no format that the engine reads, or that lacks the character the platform named it for, is refused and never read again.
 TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
     const test::TemporaryDirectory directory;
     const std::filesystem::path& folder = directory.getPath();

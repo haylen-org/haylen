@@ -25,7 +25,7 @@ class FontFile final {
     // No coordinate of a font file reaches this many font units from the origin of its glyph, so a box that does comes from a broken file.
     static constexpr int kMaxReach = 1 << 16;
 
-    // Reads the face of the bytes that stay where they are while the file and every font made from it live. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0. Returns nothing for bytes without that face or whose face is not a font with glyphs, a character map and outlines whose ascender rises above its descender.
+    // Reads the face of the bytes that stay where they are while the file and every font made from it live. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0. Returns nothing for bytes without that face or whose face is not a font with glyphs, a character map and outlines or pictures whose ascender rises above its descender.
     [[nodiscard]] static std::optional<FontFile> read(std::span<const std::uint8_t> bytes, unsigned int face = 0);
 
     // Reads the face of bytes that the file takes along, which live while HarfBuzz holds any font made from them.
@@ -69,16 +69,22 @@ class FontFile final {
     // Returns the box of the outline of a glyph in font units, or nothing for a glyph without one, such as a space, or with a box that reaches past `kMaxReach`.
     [[nodiscard]] std::optional<hb_glyph_extents_t> getExtents(std::uint32_t glyph) const noexcept;
 
-    // Whether the glyph draws in its own colors: the `COLR` table of an OpenType font paints it, through a paint graph of version 1 or the layers of version 0, or the face of its format says so.
+    // Whether the glyph draws in its own colors: the `COLR` table of an OpenType font paints it, through a paint graph of version 1 or the layers of version 0, its `sbix` or `CBDT` table holds a PNG picture of it, or the face of its format says so.
     [[nodiscard]] bool isColored(std::uint32_t glyph) const;
+
+    // Whether the `COLR` table paints the glyph.
+    [[nodiscard]] bool hasLayers(std::uint32_t glyph) const;
+
+    // The bytes of the largest PNG picture that the `sbix` or `CBDT` table holds of a glyph, or an empty blob without one, such as for a picture in another format.
+    [[nodiscard]] std::unique_ptr<hb_blob_t, decltype(&hb_blob_destroy)> getPicture(std::uint32_t glyph) const;
 
     // The face of a format with faces of its own, which keeps the bytes that it reads, or null for an OpenType font.
     [[nodiscard]] const std::shared_ptr<const FontFace>& getDrawnFace() const noexcept {
         return drawnFace;
     }
 
-    // Whether the engine draws the glyphs of the face, as `GlyphTables::isDrawable` decides from the tables of an OpenType font, while a face of a format draws all of its own.
-    [[nodiscard]] bool isDrawable() const;
+    // Whether the engine draws the glyph: its colors, or its outline in a face whose real glyphs no bitmap table holds, as `GlyphTables::isDrawable` decides from the tables of an OpenType font. A face of a format draws all of its glyphs.
+    [[nodiscard]] bool isDrawable(std::uint32_t glyph) const;
 
   private:
     using Blob = std::unique_ptr<hb_blob_t, decltype(&hb_blob_destroy)>;
@@ -124,6 +130,9 @@ class FontFile final {
     unsigned int unitsPerEm = 0;
     unsigned int glyphCount = 0;
     LineMetrics lineMetrics;
+
+    // Whether a bitmap table holds pictures of the glyphs.
+    bool pictured = false;
 };
 
 } // namespace haylen::text

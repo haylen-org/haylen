@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -17,6 +19,7 @@
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
+#include "text/FontFile.hpp"
 
 namespace haylen::text {
 
@@ -56,6 +59,40 @@ class ColorGlyphTest : public ::testing::Test {
 
     test::EngineFixture fixture;
 };
+
+// A font that holds its emoji as pictures, as those of many systems do, draws them at the size of the text, and its other letters from their outlines. The picture is red above and clear below.
+TEST_F(ColorGlyphTest, DrawsThePicturesOfABitmapFont) {
+    const std::vector<std::uint8_t> letters = test::FontCollection::read("crimson-text-regular.ttf");
+    const std::optional<FontFile> file = FontFile::read(std::span<const std::uint8_t>(letters));
+    ASSERT_TRUE(file);
+    constexpr int kSide = 64;
+    std::vector<std::uint8_t> pixels(std::size_t{kSide} * kSide * 4U, 0);
+    for (std::size_t pixel = 0; pixel < pixels.size() / 2; pixel += 4) {
+        pixels[pixel] = 255;
+        pixels[pixel + 3] = 255;
+    }
+
+    const std::vector<std::uint8_t> png = graphics::Image(kSide, kSide, pixels).encodePng();
+    const std::uint32_t glyph = file->findGlyph(U'A');
+    TrueTypeFont font(fixture.engine().getGraphics(), test::FontCollection::addPicture(letters, glyph, file->getGlyphCount(), png, kSide));
+    EXPECT_TRUE(font.hasColorGlyph(U'A'));
+    EXPECT_FALSE(font.hasColorGlyph(U'B'));
+
+    const std::shared_ptr<const Layout> laid = font.layout("AB", {.size = 48.0F});
+    ASSERT_EQ(laid->glyphs.size(), 2U);
+    ASSERT_TRUE(laid->glyphs[0].image.isValid());
+    EXPECT_FALSE(laid->glyphs[1].image.isValid());
+    EXPECT_NEAR(laid->glyphs[0].size.x, 48.0F, 0.5F);
+    EXPECT_NEAR(laid->glyphs[0].size.y, 48.0F, 0.5F);
+
+    for (const float scale : {0.25F, 1.0F, 3.0F}) {
+        const graphics::Image raster = laid->glyphs[0].image.rasterize(scale);
+        const auto half = static_cast<std::size_t>(raster.getWidth()) * static_cast<std::size_t>(raster.getHeight()) / 2;
+        EXPECT_NEAR(static_cast<double>(countNear(raster, 0xFF0000, 0)), static_cast<double>(half), static_cast<double>(raster.getWidth()) * 2.5) << scale;
+        EXPECT_EQ(raster.getPixels()[3], 255) << scale;
+        EXPECT_EQ(raster.getPixels().back(), 0) << scale;
+    }
+}
 
 // A glyph of the version 1 table paints its gradients in many shades, fills the box of its image, and leaves the corners around its round face clear.
 TEST_F(ColorGlyphTest, PaintsTheGradientsOfColorGlyphs) {

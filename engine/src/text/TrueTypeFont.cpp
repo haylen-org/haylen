@@ -16,6 +16,7 @@
 #include "text/FaceGlyphImage.hpp"
 #include "text/FontFile.hpp"
 #include "text/GlyphAtlas.hpp"
+#include "text/PictureGlyphImage.hpp"
 
 namespace haylen::text {
 
@@ -306,6 +307,9 @@ Font::Glyph TrueTypeFont::paintColors(Glyph glyph, std::uint32_t index) const {
     if (const std::shared_ptr<const FontFace>& drawn = face->file->getDrawnFace()) {
         const math::Vec2 size{static_cast<float>(extents.width) * face->scale, static_cast<float>(-extents.height) * face->scale};
         glyph.image = graphics::VectorImage(std::make_unique<FaceGlyphImage>(drawn, index, size));
+    } else if (!face->file->hasLayers(index)) {
+        const math::Vec2 size{static_cast<float>(extents.width) * face->scale, static_cast<float>(-extents.height) * face->scale};
+        glyph.image = graphics::VectorImage(std::make_unique<PictureGlyphImage>(face->file->getPicture(index), size));
     } else {
         glyph.image = graphics::VectorImage(std::make_unique<ColorGlyphImage>(face->file->getFont(), index, extents, face->scale));
     }

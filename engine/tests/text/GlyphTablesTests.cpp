@@ -30,8 +30,8 @@ TEST(GlyphTablesTest, DrawsColorLayersAndOutlinesWithoutBitmaps) {
     const std::optional<FontFile> second = FontFile::read(std::span<const std::uint8_t>(collection), 1);
     ASSERT_TRUE(first);
     ASSERT_TRUE(second);
-    EXPECT_TRUE(first->isDrawable());
-    EXPECT_FALSE(second->isDrawable());
+    EXPECT_TRUE(first->isDrawable(first->findGlyph(U'A')));
+    EXPECT_FALSE(second->isDrawable(second->findGlyph(U'A')));
     EXPECT_FALSE(FontFile::read(std::span<const std::uint8_t>(collection), 2).has_value());
 }
 

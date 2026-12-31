@@ -337,7 +337,7 @@ The families `engine` and `engineMonospace` ask the system for a letter that the
 | Web | None. A page reads no file of the fonts of the system, and the API of the browser that lists local fonts asks the person for a permission first, so a page that needs a script ships a font for it. | Nothing. |
 | Headless | None, unless a test gives the host a font. | Nothing. |
 
-A face whose glyphs are bitmaps alone, such as many emoji fonts of the systems, draws nothing in the engine, so it is never an answer. The engine reads every face of the system through HarfBuzz, like the fonts of the app, and refuses one whose tables it does not draw or that lacks the character it was named for, and it never reads a refused face again, and an app that shows emoji ships a font with [color glyphs](#color-emoji). The faces of the systems are large, often several megabytes for a CJK font, and a face stays in memory while the app runs. Ship the fonts of the scripts that an app shows on purpose, and let the fonts of the system cover what people type.
+An emoji that a person types draws with the emoji font of the system where the engine finds one: the one of Windows, of Android 10 and later and of a Linux system with fontconfig. The emoji font of Apple platforms keeps its pictures in a format of the system and is never an answer, so an app there ships its emoji font. The engine reads every face of the system through HarfBuzz, like the fonts of the app, and refuses one whose tables it does not draw or that lacks the character it was named for, and it never reads a refused face again, and an app that shows emoji ships a font with [color glyphs](#color-emoji). The faces of the systems are large, often several megabytes for a CJK font, and a face stays in memory while the app runs. Ship the fonts of the scripts that an app shows on purpose, and let the fonts of the system cover what people type.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -362,6 +362,8 @@ A color font holds glyphs that paint themselves in colors: emoji, and the letter
 
 - Version 0 stacks layers of outlines, each filled with a color of the `CPAL` palette of the font.
 - Version 1 paints a graph of layers with solid colors, linear, radial and sweep gradients, transforms and blend modes, which is how current emoji fonts draw their shading.
+
+A font may also hold its emoji as PNG pictures, in the `CBDT` table, as the emoji font of Android and of many Linux systems does, or in the `sbix` table. Haylen draws the largest picture that the font holds of the glyph, scaled to the size of the text. Such pictures blur when they draw larger than they are, so an app that ships an emoji font takes a `COLR` one.
 
 Emoji come from a fallback font. Add a `COLR` emoji font, such as the `COLR` build of Noto Color Emoji, to the fallbacks of a family. Then every place that draws text with that family shows its emoji: `graphics2d.drawText`, rich text, and the labels, buttons and fields of the UI. The engine embeds no emoji font, since a full one takes megabytes, so an app adds the one it wants, and a subset of the emoji it shows keeps the package small.
 
@@ -1179,7 +1181,7 @@ engine.getService<haylen::graphics2d::Renderer2D>().drawText(world, "مرحبا 
 - The fonts of the system reach only families, the web has none, Android has them from Android 10 on and Linux through fontconfig, as [fonts of the system](#fonts-of-the-system) explains.
 - Lao, Khmer and Burmese lines break only at spaces and punctuation, since the engine has a phrase model for Thai alone, unless a [language segmenter](#language-segmenters) brings the words of the language.
 - Every line is shaped as part of its paragraph and never shaped again after it wraps. So a letter at the end of a wrapped line keeps the joining form it had before the break.
-- Color glyphs come from the `COLR` table alone. The engine builds HarfBuzz without the readers of the bitmap tables `CBDT` and `sbix` and of the `SVG` table, so a font that holds its emoji only as bitmaps or SVG documents, such as the bitmap build of Noto Color Emoji, draws them from their outlines, and the emoji of such fonts have none, so they draw nothing. Bitmaps blur when they scale and take far more room than the curves of `COLR`, which suit text drawn at any size, so use the `COLR` build of such a font.
+- Color glyphs come from the `COLR` table and from the PNG pictures of the tables `CBDT` and `sbix`. The engine builds HarfBuzz without the reader of the `SVG` table, so a font that holds its emoji only as SVG documents draws them from their outlines, which the emoji of such fonts lack. Pictures blur when they scale up and take far more room than the curves of `COLR`, which suit text drawn at any size, so ship the `COLR` build of such a font.
 - Vertical text and the ruby annotations of Japanese are not laid out.
 - Text has no tab stops, so a tab takes no room, and columns of text belong in a `[table]` or in separate draws.
 - A regular expression of a search matches inside one line and never across a line feed.

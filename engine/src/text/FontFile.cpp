@@ -123,6 +123,8 @@ FontFile::FontFile(Blob fileBlob, unsigned int index) : blob(std::move(fileBlob)
     unitsPerEm = hb_face_get_upem(face.get());
     glyphCount = hb_face_get_glyph_count(face.get());
 
+    pictured = hb_ot_color_has_png(face.get()) != 0;
+
     font.reset(hb_font_create(face.get()));
     hb_font_set_scale(font.get(), static_cast<int>(unitsPerEm), static_cast<int>(unitsPerEm));
     freeze();
@@ -253,7 +255,7 @@ bool FontFile::hasTable(hb_tag_t tag) const {
 
 bool FontFile::isUsable() const {
     const bool hasOutlines = hasTable(HB_TAG('g', 'l', 'y', 'f')) || hasTable(HB_TAG('C', 'F', 'F', ' ')) || hasTable(HB_TAG('C', 'F', 'F', '2'));
-    return glyphCount > 0 && hasTable(HB_TAG('c', 'm', 'a', 'p')) && hasOutlines && lineMetrics.ascender > lineMetrics.descender;
+    return glyphCount > 0 && hasTable(HB_TAG('c', 'm', 'a', 'p')) && (hasOutlines || pictured) && lineMetrics.ascender > lineMetrics.descender;
 }
 
 bool FontFile::isColored(std::uint32_t glyph) const {
@@ -261,11 +263,19 @@ bool FontFile::isColored(std::uint32_t glyph) const {
         return glyph < glyphCount && drawnFace->measure(glyph).colored;
     }
 
+    return hasLayers(glyph) || (pictured && hb_blob_get_length(getPicture(glyph).get()) > 0);
+}
+
+bool FontFile::hasLayers(std::uint32_t glyph) const {
     return hb_ot_color_glyph_has_paint(face.get(), glyph) || hb_ot_color_glyph_get_layers(face.get(), glyph, 0, nullptr, nullptr) > 0;
 }
 
-bool FontFile::isDrawable() const {
-    if (drawnFace) {
+FontFile::Blob FontFile::getPicture(std::uint32_t glyph) const {
+    return {hb_ot_color_glyph_reference_png(font.get(), glyph), &hb_blob_destroy};
+}
+
+bool FontFile::isDrawable(std::uint32_t glyph) const {
+    if (drawnFace || isColored(glyph)) {
         return true;
     }
 

@@ -68,9 +68,8 @@ class FontFuzzer final {
             return;
         }
 
-        static_cast<void>(file->isDrawable());
         for (const char32_t character : kCharacters) {
-            static_cast<void>(file->findGlyph(character));
+            static_cast<void>(file->isDrawable(file->findGlyph(character)));
         }
     }
 };
