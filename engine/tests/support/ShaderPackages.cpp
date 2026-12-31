@@ -51,6 +51,11 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
 graphics::ShaderPackageWriter::Contents ShaderPackages::withStages(std::size_t count, std::uint8_t target) {
     constexpr std::size_t kStageBytes = 4096;
     graphics::ShaderPackageWriter::Contents contents = small();
+    if (std::ranges::find(contents.targets, target) == contents.targets.end()) {
+        const graphics::ShaderPackage::Interface declared = contents.interfaces.front();
+        contents = withTarget(target, {}, {declared.blocks.front(), declared.textures.front(), declared.samplers.front()});
+    }
+
     const auto place = static_cast<std::size_t>(std::ranges::find(contents.targets, target) - contents.targets.begin());
     // Parts of the same bytes belong to every language, so the source of the target differs from the one of the other target.
     contents.sources[place].code = bytes("void main() { return; }");

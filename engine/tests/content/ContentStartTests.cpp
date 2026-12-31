@@ -54,12 +54,18 @@ class ContentStartTest : public test::ContentAppFixture {
         return R"("updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false})";
     }
 
-    // The target of the packages that the app draws with: desktop GLSL where the shaders of 2D that this build embeds hold it, and Metal on Apple platforms, whose builds hold no GLSL.
+    // The target of the packages that the app draws with, one that the shaders of 2D that this build embeds hold for every program that the device of the tests asks for: desktop GLSL, else Metal, as on Apple platforms, else Direct3D 12, as in a build for Windows alone.
     [[nodiscard]] static std::uint8_t findDrawnTarget() {
         const std::span<const std::uint8_t> embedded = core::EmbeddedFiles::getSpriteShader();
         const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read({embedded.begin(), embedded.end()});
         const std::vector<std::uint8_t>& targets = package->getTargets();
-        return std::ranges::find(targets, test::ShaderPackages::kGlsl430) != targets.end() ? test::ShaderPackages::kGlsl430 : test::ShaderPackages::kMetalMacos;
+        for (const std::uint8_t target : {test::ShaderPackages::kGlsl430, test::ShaderPackages::kMetalMacos}) {
+            if (std::ranges::find(targets, target) != targets.end()) {
+                return target;
+            }
+        }
+
+        return graphics::ShaderResource::findTarget(gpu::Language::Dxil).value();
     }
 
     // The target that the packages draw with, and the other one that they hold, which nobody asks for.
