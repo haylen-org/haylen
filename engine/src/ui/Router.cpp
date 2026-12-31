@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/Utf8.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
@@ -285,7 +286,8 @@ std::string Router::encode(std::string_view text) {
 std::optional<core::Json> Router::read(std::string_view text, Type type) {
     switch (type) {
     case Type::String:
-        return core::Json(std::string(text));
+        // The escapes of a link may write bytes that are no UTF-8, which the state of the navigation could not keep.
+        return core::Utf8::isValid(text) ? std::optional(core::Json(std::string(text))) : std::nullopt;
     case Type::Integer: {
         std::int64_t value = 0;
         const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);

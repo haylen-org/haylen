@@ -123,6 +123,11 @@ TEST_F(RouterTest, MatchesLinksWithTheirTypedParameters) {
     EXPECT_FALSE(router->match("photos://artist/42").has_value());
     EXPECT_FALSE(router->match("https://other.example.com/artist/42").has_value());
     EXPECT_THROW(static_cast<void>(router->match("artist/42/album/7?track=first")), std::invalid_argument);
+
+    // Anyone can write a link whose escapes are no text, which would fail the state of the navigation as the app saves it.
+    EXPECT_FALSE(router->match("music://artist/%FF%FE").has_value());
+    EXPECT_TRUE(router->match("music://artist/42?utm=%C3").has_value());
+    EXPECT_TRUE(router->match("music://artist/%C3%A9").has_value());
 }
 
 // A link selects the tab of its route and builds its stack from the root of the tab, the screens of its parents and its own screen, and a link of a presentation presents its screen over them.
