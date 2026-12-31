@@ -63,11 +63,11 @@ TEST_F(AudioAssetTest, LoadsFinishWithoutAWindowOnlyInAnAppThatPlaysThere) {
     for (const bool streams : {false, true}) {
         const SoundHandle track = fixture.engine().getAssets().loadAsync<std::shared_ptr<SoundData>>("sound", "music/road.wav", {.options = {{"stream", streams}}});
         ASSERT_TRUE(fixture.frameUntil([&track] { return track.getState() == assets::LoadState::Ready; }, kLoadTimeout));
-        Mixer& mixer = fixture.engine().getService<Audio>().getMixer();
-        const Mixer::VoiceId voice = mixer.play(Sound(track.get()), {.bus = Mixer::kMusic, .loop = true});
+        Mixer& playing = fixture.engine().getService<Audio>().getMixer();
+        const Mixer::VoiceId voice = playing.play(Sound(track.get()), {.bus = Mixer::kMusic, .loop = true});
         fixture.frames(2);
-        EXPECT_TRUE(mixer.isPlaying());
-        mixer.stop(voice);
+        EXPECT_TRUE(playing.isPlaying());
+        playing.stop(voice);
     }
 
     fixture.engine().setBackgroundAudio(false);
