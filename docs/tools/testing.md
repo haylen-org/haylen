@@ -560,8 +560,8 @@ A browser runs the sessions of a headset through WebXR, which no headless browse
 
 The [dynamic runtime](build.md#loading-the-engine-parts-of-plugins) of the web SDK gives the side modules of plugins the functions of the C and C++ libraries, and a link that drops one of them breaks every plugin of a web editor. Only [the plugin library check](#the-plugin-library-check-of-the-web) proves the runtime itself, which takes an SDK of its own and more than half an hour of compiles. So `haylen engine test --target web`, which runs on every push, links the two small programs of `engine/tests/data/web-side-module` the way the runtime and a plugin link:
 
-1. It compiles `Part.cpp` into a side module with the options that `haylen plugin package` takes. The part grows memory with `realloc`, builds a `std::string` and catches an exception of its own.
-2. It writes the exports that the side module needs into the list of the exports and links `Main.cpp` in the Release configuration through `haylen_link_main_module` of `engine/cmake/haylen-web-main-module.cmake`, the function that links the dynamic runtime.
+1. It compiles `Part.cpp` into a side module with the options that `haylen plugin package` takes. The part grows memory with `realloc`, joins `std::string`s through a stream and a `std::future`, as the C++ of any plugin does, and catches an exception of its own.
+2. It writes the names of the C and C++ libraries that the runtime offers into the list of the exports, links `Main.cpp` in the Release configuration through `haylen_link_main_module` of `engine/cmake/haylen-web-main-module.cmake`, the function that links the dynamic runtime, and fails when the side module needs a name that the program does not offer.
 3. The Node of the Emscripten SDK runs the program, which must load the side module and print its answer.
 
 ## The editor check of the web

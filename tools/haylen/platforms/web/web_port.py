@@ -85,7 +85,7 @@ class WebPort(EnginePort):
 
         libraries = sorted((tree.folder / "haylen-sdk" / configuration).glob("*.a"))
         symbols = [symbol for library in libraries for symbol in EnginePartSymbols.parse(self.context.process.capture([Emscripten.tool("llvm-nm"), "-P", "-g", library]))]
-        needed = WebExports.of(symbols)
+        needed = WebExports.of(symbols, WebExports.cxx_library(self.context))
         WebExports.write(tree.folder / WebExports.FILE, needed)
         tree.tree.build(["haylen"], configuration)
 

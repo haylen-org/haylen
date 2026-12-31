@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
@@ -31,6 +32,13 @@ class Emscripten:
     def tool(name: str) -> Path:
         """A tool of the LLVM of the SDK, such as `llvm-nm`."""
         return Emscripten.ROOT / "upstream" / "bin" / Host.executable(name)
+
+    @staticmethod
+    def system_libraries(context: ToolingContext, names: Sequence[str]) -> list[Path]:
+        """The archives of the system libraries of the SDK by their names, such as `libc++`, as position-independent code, which Emscripten builds once into its cache."""
+        folder = Emscripten.ROOT / "upstream" / "emscripten"
+        context.process.run([folder / ("embuilder.bat" if Host.system() == "windows" else "embuilder"), "--pic", "build", *names])
+        return [folder / "cache" / "sysroot" / "lib" / "wasm32-emscripten" / "pic" / f"{name}.a" for name in names]
 
     @staticmethod
     def installed_version() -> str | None:

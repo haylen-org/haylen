@@ -3,8 +3,10 @@ from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
+from haylen.core.tooling_context import ToolingContext
 from haylen.native.engine_part_symbols import EnginePartSymbols
 from haylen.native.wasm_module import WasmModule
+from haylen.toolchains.emscripten import Emscripten
 
 
 class WebExports:
@@ -172,6 +174,8 @@ class WebExports:
         ]
     )
     C_LIBRARY = MATHEMATICS | {f"{name}f" for name in MATHEMATICS} | STRINGS | GENERAL | FORMATTING
+    # The archives of the C++ library in the form that the runtime links, with those of its exceptions, which are the ones of WebAssembly. The runtime offers the whole of it, since Emscripten keeps the libraries of its system in the one main module and links none into a side module, where a copy in each plugin would also repeat the state of the exceptions, the locales and the memory.
+    CXX_ARCHIVES = ("libc++-wasmexcept", "libc++abi-wasmexcept", "libunwind-wasmexcept")
     # What the dynamic linker of Emscripten gives every side module itself: its memory, its table, the bases of its data and functions, and the stack pointer, which the runtime exports without a name in the list.
     STACK = "__stack_pointer"
     LINKER = frozenset({"memory", "__indirect_function_table", "__memory_base", "__table_base", STACK})
@@ -179,8 +183,15 @@ class WebExports:
     TAGS = ("__cpp_exception", "__c_longjmp")
 
     @staticmethod
-    def of(symbols: Iterable[EnginePartSymbols.Symbol]) -> tuple[str, ...]:
-        """The names that the libraries need and do not define, with those that every runtime offers, in order."""
+    def cxx_library(context: ToolingContext) -> frozenset[str]:
+        """The names that the C++ library of Emscripten defines, among them the code of its templates that the headers leave to it, such as the one of `std::string`."""
+        archives = Emscripten.system_libraries(context, WebExports.CXX_ARCHIVES)
+        output = context.process.capture([Emscripten.tool("llvm-nm"), "-P", "-g", *archives])
+        return frozenset(symbol.name for symbol in EnginePartSymbols.parse(output) if not symbol.undefined)
+
+    @staticmethod
+    def of(symbols: Iterable[EnginePartSymbols.Symbol], cxx_library: Iterable[str]) -> tuple[str, ...]:
+        """The names that the libraries need and do not define, with those of the C and the C++ library that every runtime offers, in order."""
         needed = set()
         defined = set()
         for symbol in symbols:
@@ -188,7 +199,7 @@ class WebExports:
                 needed.add(symbol.name)
             else:
                 defined.add(symbol.name)
-        return tuple(sorted({*(needed - defined), *WebExports.TAGS, *WebExports.C_LIBRARY}))
+        return tuple(sorted({*(needed - defined), *WebExports.TAGS, *WebExports.C_LIBRARY, *cxx_library}))
 
     @staticmethod
     def offered(names: Iterable[str], runtime: Path) -> tuple[str, ...]:
@@ -218,5 +229,5 @@ class WebExports:
         if missing:
             lines = "\n".join(f'  It needs "{name}", which the dynamic runtime of the web SDK does not export.' for name in missing)
             raise BuildError(
-                f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part, since the dynamic runtime offers only a part of the C and C++ libraries. Bring the code of each one with the part or call another function:\n{lines}"
+                f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part, since the dynamic runtime offers the C++ library and a part of the C library. Bring the code of each one with the part or call another function:\n{lines}"
             )

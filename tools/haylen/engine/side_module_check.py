@@ -29,12 +29,14 @@ class SideModuleCheck:
         Emscripten.install(self.context)
         module = SideModule.link(self.context, ["-std=c++20", "-fPIC", SideModuleCheck.PROJECT / "Part.cpp"], ("haylen_side_module_part",), folder / "part.so")
         exports = folder / WebExports.FILE
-        WebExports.write(exports, sorted(set(SideModule.needs(module)) - WebExports.LINKER))
+        names = WebExports.of([], WebExports.cxx_library(self.context))
+        WebExports.write(exports, names)
 
         tree = CMakeTree(self.context, folder / "build")
         options = (f"-DHAYLEN_MAIN_MODULE={SideModuleCheck.MAIN_MODULE.as_posix()}", f"-DSIDE_MODULE={module.as_posix()}", f"-DEXPORTS={exports.as_posix()}")
         tree.configure_for_web(["cmake", "-S", SideModuleCheck.PROJECT, "-B", tree.folder, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", CMakeTree.WITHOUT_MODULE_SCAN, *options])
         tree.build([SideModuleCheck.TARGET], "Release")
+        WebExports.check("side module of the check", module, SideModule.needs(module), frozenset(WebExports.offered(names, tree.folder / f"{SideModuleCheck.TARGET}.wasm")))
 
         answer = self.context.process.attempt([Emscripten.node(), tree.folder / f"{SideModuleCheck.TARGET}.js"], seconds=SideModuleCheck.SECONDS)
         if answer.code != 0 or answer.text.strip() != SideModuleCheck.ANSWER:
