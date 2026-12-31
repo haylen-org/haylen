@@ -166,7 +166,10 @@ class FormTests: TestProjectCase {
         let passwords = Self.passwords
         let back = passwords.navigationBars.buttons["BackButton"]
         for _ in 0..<Self.mostScreens where back.exists && back.isHittable {
+            // The bar of a screen that leaves still holds its back button while the screen slides away, so the next tap waits for that bar to go.
+            let bar = passwords.navigationBars[passwords.navigationBars.firstMatch.identifier]
             back.tap()
+            XCTAssertTrue(bar.waitForNonExistence(timeout: HaylenUiTestCase.timeout), "The Passwords app stays on its screen after a tap on its back button.")
         }
         waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch).tap()
     }
