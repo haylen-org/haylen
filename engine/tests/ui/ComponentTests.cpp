@@ -17,6 +17,7 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/Layout.hpp"
+#include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ComponentFixture.hpp"
@@ -456,6 +457,26 @@ TEST_F(ComponentTest, DrawsASectionUntilItsRoomIsGone) {
 
     EXPECT_LT(shown, 4);
     EXPECT_THROW(static_cast<void>(test::UiFixture::findDrawnText(getUi(), "Answer")), std::logic_error);
+}
+
+// On a dense screen, where a unit of the UI is three pixels, a handle follows the finger by pixels and not in steps of a whole unit.
+TEST_F(ComponentTest, MovesTheHandleOfASplitterByPixels) {
+    constexpr float kFactor = 3.0F;
+    getUi().setScaling({.mode = Scaling::Mode::Design, .factor = kFactor});
+    auto gui = mount(R"({"kind": "splitter", "width": 200, "height": 60, "children": [{"kind": "column", "id": "left"}, {"kind": "column", "id": "right"}]})");
+    frames(2);
+    const float before = getBounds(*gui, "left").width;
+    const math::Vec2 handle{(getBounds(*gui, "left").getRight() + getBounds(*gui, "right").x) * 0.5F, getBounds(*gui, "left").getCenter().y};
+    const math::Vec2 moved = handle + math::Vec2{10.4F, 0.0F};
+    pointer(platform::Event::Type::MouseMove, handle * kFactor);
+    frames();
+    pointer(platform::Event::Type::MouseDown, handle * kFactor);
+    frames();
+    pointer(platform::Event::Type::MouseMove, moved * kFactor);
+    frames(2);
+    EXPECT_NEAR(getBounds(*gui, "left").width, before + 10.4F, 0.2F);
+    pointer(platform::Event::Type::MouseUp, moved * kFactor);
+    frames();
 }
 
 // A splitter measures its children at the shares of its width they draw at, and a stacked splitter makes room for both.

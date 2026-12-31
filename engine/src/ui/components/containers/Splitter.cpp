@@ -1,7 +1,6 @@
 #include "ui/components/containers/Splitter.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <numeric>
 #include <optional>
 #include <utility>
@@ -111,6 +110,8 @@ float Splitter::getWeight(std::size_t index, float fallback) const noexcept {
 }
 
 void Splitter::shareRoom(Context& context, float span) {
+    const math::Vec2 density = context.getBackend().getDensity();
+    pixelDensity = isVertical() ? density.y : density.x;
     lengths.clear();
     minimums.clear();
     for (const Component* pane : getLayoutChildren()) {
@@ -166,10 +167,10 @@ void Splitter::shareRoom(Context& context, float span) {
         }
     }
 
-    // Every pane takes whole units and the last pane takes what the others leave, so the panes fill the room exactly.
+    // Every pane takes whole pixels of the screen and the last pane takes what the others leave, so the panes fill the room exactly.
     float placed = 0.0F;
     for (std::size_t index = 0; index + 1 < count; ++index) {
-        lengths[index] = std::round(lengths[index]);
+        lengths[index] = LayoutContext::roundTo(lengths[index], pixelDensity);
         placed += lengths[index];
     }
 
@@ -265,7 +266,7 @@ bool Splitter::moveHandle(std::size_t index, float before, float pair) {
         return false;
     }
 
-    const float placed = std::round(std::clamp(before, lowest, highest));
+    const float placed = std::clamp(LayoutContext::roundTo(before, pixelDensity), lowest, highest);
     if (placed == lengths[index] && pair - placed == lengths[index + 1]) {
         return false;
     }

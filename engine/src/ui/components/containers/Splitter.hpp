@@ -141,6 +141,9 @@ class Splitter final : public Component {
     bool focusMoved = false;
     bool rightToLeft = false;
 
+    // The pixels of the screen in a UI unit along the panes, which a handle moves by.
+    float pixelDensity = 1.0F;
+
     // Whether the first pane shows alone, whether the width of the last layout asks for it, and the frame that announced a change with the state it changes to.
     bool collapsed = false;
     bool compact = false;
