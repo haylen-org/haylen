@@ -1237,8 +1237,23 @@ Every binary joins an app whose other libraries the plugin never sees, so the co
 | --- | --- |
 | Apple platforms | `ld -r` joins the objects of each architecture into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
 | Android and Linux | `ld.lld -r` of the toolchain joins the objects into one, and `llvm-objcopy` makes every symbol but the entry local. |
-| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id with underscores and the ending `_plugin`, such as `camera_scanner_plugin`, since no tool makes a symbol of a WebAssembly object local. Next to it, a side module of the same sources compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK exports, which the command checks against the list of the SDK. |
+| The web | `wasm-ld -r` of Emscripten joins the objects, with those that they call of the static libraries that the part links, into one. No tool makes a symbol of a WebAssembly object local, so every global symbol besides the entry [carries the namespace of the plugin](#names-of-a-closed-part-on-the-web). Next to it, a side module of the same sources and libraries compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK offers, which the command checks against the list of the SDK. |
 | Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. On Linux it holds the C++ library, whose symbols are visible, so the target `haylen::native` of the SDK links every shared library named `haylen-plugin-<id>` with a version script that keeps all but the entries local. |
+
+#### Names of a closed part on the web
+
+A page links the engine, the app and every plugin into one program, where two libraries that define one name clash or take the code of each other. So the command refuses an engine part for the web that brings a global symbol without the namespace of the plugin, its id with underscores and the ending `_plugin`, such as `camera_scanner_plugin`. It names the first one and how many more there are. The code of the part itself lives in that namespace already, as `haylen plugin new` writes it. A library that the part links brings its names along:
+
+- A C library takes the prefix `camera_scanner_plugin_` in front of its names. A header of `#define` lines that every source of the library includes first does it without a change of the library: `target_compile_options(camera-codec PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/codec-names.h")`.
+- A C++ library goes into the namespace `camera_scanner_plugin`, which some libraries take as an option.
+
+```c
+// The file "codec-names.h" of the plugin "camera-scanner".
+#define codec_open camera_scanner_plugin_codec_open
+#define codec_read camera_scanner_plugin_codec_read
+```
+
+The code of the part that calls the library includes the same header. The other systems hide every name of a part by themselves and need none of this.
 
 ## The notices of an app
 

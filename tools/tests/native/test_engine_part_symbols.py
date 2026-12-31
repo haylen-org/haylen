@@ -53,13 +53,16 @@ class EnginePartSymbolsTest:
         assert len(problems) == len(named)
         assert all(f'"{name}"' in problem for name, problem in zip(named, problems, strict=True))
 
-    def test_on_the_web_takes_the_global_symbols_of_the_namespace_of_the_plugin(self):
-        symbols = EnginePartSymbols.parse("haylen_plugin_camera_scanner T\n_ZN21camera_scanner_plugin6Reader4readEv T\n_ZN4zstd8compressEv T\n")
+    def test_on_the_web_every_global_symbol_carries_the_namespace_of_the_plugin(self):
+        own = "haylen_plugin_camera_scanner T\n_ZN21camera_scanner_plugin6Reader4readEv T\ncamera_scanner_plugin_inflate T\n_ZN5ShapeD2Ev W\n"
+        entries, namespace = ("haylen_plugin_camera_scanner",), EnginePartSymbols.namespace("camera-scanner")
+        assert EnginePartSymbols.problems(EnginePartSymbols.parse(own), entries, namespace=namespace) == []
 
-        problems = EnginePartSymbols.problems(symbols, ("haylen_plugin_camera_scanner",), namespace=EnginePartSymbols.namespace("camera-scanner"))
+        problems = EnginePartSymbols.problems(EnginePartSymbols.parse(own + "inflate T\ninflateEnd T\n_ZN4zstd8compressEv T\n"), entries, namespace=namespace)
 
-        assert len(problems) == 1
-        assert '"_ZN4zstd8compressEv" outside the C++ namespace "camera_scanner_plugin"' in problems[0]
+        assert problems == [
+            'It defines "inflate" and 2 more global symbols outside the namespace "camera_scanner_plugin" of the plugin, and a page links every library into one program, where another library may define the same name. Compile the library that defines it with the prefix "camera_scanner_plugin_" in front of its C names, or put its C++ code into the namespace "camera_scanner_plugin".'
+        ]
 
     def test_a_binary_without_the_entry_fails(self, tmp_path: Path):
         with pytest.raises(BuildError, match='does not define the entry "haylen_plugin_maps"'):

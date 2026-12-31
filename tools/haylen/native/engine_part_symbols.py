@@ -7,7 +7,7 @@ from haylen.core.repository import Repository
 
 
 class EnginePartSymbols:
-    """The rules that every prebuilt engine part keeps, whatever the format of its binary, which `haylen plugin package` checks on the symbols that the `nm` of the toolchain of each target lists in the portable form of `nm -P`. A static library holds no object of LLVM bitcode, which only the compiler that wrote it reads, defines no global symbol besides its entries, or on the web, where no tool makes a symbol local, none outside the C++ namespace of the plugin, and a shared library exports its entries alone. No binary needs a C++ name of the engine or of Varn, which only the source-only services of the engine reach, or the Lua C API, since a prebuilt part never receives a Lua state."""
+    """The rules that every prebuilt engine part keeps, whatever the format of its binary, which `haylen plugin package` checks on the symbols that the `nm` of the toolchain of each target lists in the portable form of `nm -P`. A static library holds no object of LLVM bitcode, which only the compiler that wrote it reads, defines no global symbol besides its entries, or on the web, where no tool makes a symbol local, none that does not carry the namespace of the plugin, and a shared library exports its entries alone. No binary needs a C++ name of the engine or of Varn, which only the source-only services of the engine reach, or the Lua C API, since a prebuilt part never receives a Lua state."""
 
     # The first bytes of an object of LLVM bitcode, plain or in the wrapper of Apple platforms.
     BITCODE = (b"BC\xc0\xde", b"\xde\xc0\x17\x0b")
@@ -84,16 +84,31 @@ class EnginePartSymbols:
         return rest[nested.end() :].startswith(f"{len(namespace)}{namespace}")
 
     @staticmethod
+    def belongs(name: str, namespace: str) -> bool:
+        """Whether a name is one of the plugin alone, a C++ name of its namespace or a C name that starts with the namespace and an underscore."""
+        return EnginePartSymbols.in_namespace(name, namespace) or name.startswith(f"{namespace}_")
+
+    @staticmethod
+    def strangers(names: list[str], namespace: str) -> list[str]:
+        """One sentence for all the names that another library of the page may define too, which a library that the part links often brings by the dozen: the first of them, how many more there are and what to do."""
+        if not names:
+            return []
+        more = f" and {len(names) - 1} more global symbols" if len(names) > 1 else ""
+        return [
+            f'It defines "{names[0]}"{more} outside the namespace "{namespace}" of the plugin, and a page links every library into one program, where another library may define the same name. Compile the library that defines it with the prefix "{namespace}_" in front of its C names, or put its C++ code into the namespace "{namespace}".'
+        ]
+
+    @staticmethod
     def problems(symbols: tuple[EnginePartSymbols.Symbol, ...], entries: tuple[str, ...], *, namespace: str | None = None) -> list[str]:
-        """The rules that a list of symbols breaks: every strong global symbol is an entry, or lies in `namespace` where the format keeps every global, and no undefined symbol names the engine, Varn or the Lua C API."""
+        """The rules that a list of symbols breaks: every strong global symbol is an entry, or belongs to `namespace` where the format keeps every global, and no undefined symbol names the engine, Varn or the Lua C API."""
         found = []
         defined = [symbol for symbol in symbols if symbol.strong]
         found += [f'It does not define the entry "{entry}".' for entry in entries if not any(symbol.name == entry for symbol in defined)]
-        for symbol in defined:
-            if symbol.name in entries or (namespace is not None and EnginePartSymbols.in_namespace(symbol.name, namespace)):
-                continue
-            where = f'outside the C++ namespace "{namespace}" of the plugin' if namespace is not None else "besides its entries"
-            found.append(f'It defines the global symbol "{symbol.name}" {where}, which another library of the app may define too.')
+        others = [symbol.name for symbol in defined if symbol.name not in entries]
+        if namespace is None:
+            found += [f'It defines the global symbol "{name}" besides its entries, which another library of the app may define too.' for name in others]
+        else:
+            found += EnginePartSymbols.strangers([name for name in others if not EnginePartSymbols.belongs(name, namespace)], namespace)
         for symbol in symbols:
             if not symbol.undefined:
                 continue
