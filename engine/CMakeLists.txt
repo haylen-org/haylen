@@ -1353,6 +1353,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/overlays/Dialog.cpp
   src/ui/components/overlays/Window.cpp
   src/ui/components/NumberRange.cpp
+  src/ui/components/NumberText.cpp
   src/ui/components/PopupField.cpp
   src/ui/components/PopupList.cpp
   src/ui/components/StepButtons.cpp

@@ -348,6 +348,14 @@ TEST_F(DataGridTest, EditsTextNumberChoiceAndCheckCellsInPlace) {
     frames(2);
     EXPECT_EQ(findLastEvent("edit").value.at("number"), 25);
 
+    // The keypads of many regions write decimals after a comma.
+    click(getCell(*gui, grid, 1, 200.0F));
+    frames(2);
+    type(U"2,5");
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(findLastEvent("edit").value.at("number"), 2.5);
+
     const std::size_t edits = countEvents("grid:edit");
     click(getCell(*gui, grid, 1, 200.0F));
     frames(2);
@@ -363,6 +371,23 @@ TEST_F(DataGridTest, EditsTextNumberChoiceAndCheckCellsInPlace) {
     click(findDrawnText(getUi(), "Image").origin + math::Vec2{4.0F, 4.0F});
     frames(2);
     EXPECT_EQ(findLastEvent("edit").value.at("text"), "Image");
+}
+
+// What a person typed into a cell is never lost as the row scrolls out of the view.
+TEST_F(DataGridTest, ReportsAnEditWhoseRowScrollsAway) {
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name", "editable": true}]})");
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 500);
+    click(getCell(*gui, grid, 1, 75.0F));
+    frames(2);
+    type(U"Notes");
+    frames();
+    grid.scrollBy(10000.0, false);
+    frames(3);
+    ASSERT_EQ(countEvents("grid:edit"), 1U);
+    EXPECT_EQ(findLastEvent("edit").value.at("item"), "f2");
+    EXPECT_EQ(findLastEvent("edit").value.at("index"), 2);
+    EXPECT_EQ(findLastEvent("edit").value.at("text"), "Notes");
 }
 
 // An edit belongs to its column wherever the column goes, and ends once the grid no longer holds it.

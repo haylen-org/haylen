@@ -70,7 +70,7 @@ A column shows the value of its field as text, unless its `type` says otherwise.
 
 - A press on the mark of a check cell turns it.
 - A press on a text, number or choice cell that is already selected, or on any cell of a grid that selects nothing, opens a field over the cell, or the list of the options of a choice column. Accept does the same on the focused cell.
-- Enter ends the editing and reports the new value, and so does leaving the field. A value equal to the one the cell started from reports nothing, and a number column keeps its field open while its text does not read as a number.
+- Enter ends the editing and reports the new value, and so does leaving the field or scrolling its row out of the view. A value equal to the one the cell started from reports nothing, and a number column keeps its field open while its text does not read as a number, which takes its decimals after a point or a comma.
 
 Each edit reports `edit` with the `item` id, its `index`, the `column`, and the new value as `text`, `number` or `checked`. The grid shows the value of the list, so the app writes the new value into its item and updates it.
 

@@ -3,10 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
-#include <system_error>
 #include <utility>
-
-#include <fast_float/fast_float.h>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -18,6 +15,7 @@
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/NumberRange.hpp"
+#include "ui/components/NumberText.hpp"
 #include "ui/editing/EditableText.hpp"
 
 namespace haylen::ui {
@@ -55,17 +53,8 @@ void NumberField::completeProperties(const PropertyReader& reader) {
     }
 }
 
-// The number that the text stands for, or nothing for a text that is no finite number. The keypads of many regions write decimals after a comma, which counts as the point.
 std::optional<double> NumberField::parseText() const {
-    std::string written = text;
-    if (const std::size_t comma = written.find(','); decimals > 0 && comma != std::string::npos && written.find('.') == std::string::npos) {
-        written[comma] = '.';
-    }
-
-    double parsed = 0.0;
-    const auto [end, error] = fast_float::from_chars(written.data(), written.data() + written.size(), parsed);
-    const bool number = error == std::errc{} && end == written.data() + written.size() && std::isfinite(parsed);
-    return number ? std::optional(parsed) : std::nullopt;
+    return NumberText::parse(text, decimals > 0);
 }
 
 // The buttons keep their room at both ends of the longest number of the range, and the text keeps the padding of a control inside its field.

@@ -1,10 +1,8 @@
 #include "ui/components/collections/DataGrid.hpp"
 
-#include <cmath>
-#include <system_error>
+#include <algorithm>
+#include <optional>
 #include <utility>
-
-#include <fast_float/fast_float.h>
 
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionCell.hpp"
@@ -14,6 +12,7 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/components/NumberText.hpp"
 #include "ui/components/PopupList.hpp"
 
 namespace haylen::ui {
@@ -185,18 +184,24 @@ void DataGrid::startEditing(Context& context, std::size_t index, std::size_t col
     context.requestFrame();
 }
 
-// The edit ends without a value once its row leaves the view or the app removes its item or its column.
+// An edit whose row scrolls out of the view ends as one that lost the focus, with the value that the person typed, and it ends without a value once the app removes its item or its column.
 void DataGrid::drawEditor(Context& context) {
     const std::optional<std::size_t> column = getColumns().find(edited->column);
     const std::optional<std::size_t> index = findCellIndex(edited->item);
     const CollectionCell* cell = index ? findCell(*index) : nullptr;
     const std::optional<math::Rect2D> row = cell != nullptr ? cell->getBounds(context) : std::nullopt;
-    if (!row || !column) {
+    const std::optional<std::size_t> item = row ? index : findItem(edited->item);
+    if (!column || !item) {
         edited.reset();
         return;
     }
 
     const GridColumns::Column& entry = getColumns().get(*column);
+    if (!row) {
+        finishEditing(context, *item, entry, false);
+        return;
+    }
+
     const math::Rect2D area = getShownRect(context, *column, *row);
     context.pushId("##edit");
     if (entry.type == GridColumns::Type::Choice) {
@@ -216,9 +221,7 @@ void DataGrid::drawEditor(Context& context) {
     }
 
     if (typed.changed && entry.type == GridColumns::Type::Number) {
-        double parsed = 0.0;
-        const auto [end, error] = fast_float::from_chars(editText.data(), editText.data() + editText.size(), parsed);
-        editInvalid = error != std::errc{} || end != editText.data() + editText.size() || !std::isfinite(parsed);
+        editInvalid = !NumberText::parse(editText, true);
     }
 
     DrawList& list = context.getFrameDrawList();
@@ -266,9 +269,7 @@ void DataGrid::finishEditing(Context& context, std::size_t index, const GridColu
 
     Edited event{.item = std::string(getSource()->getId(index)), .index = index + 1, .column = entry.key, .text = std::nullopt, .number = std::nullopt, .checked = std::nullopt};
     if (entry.type == GridColumns::Type::Number) {
-        double parsed = 0.0;
-        static_cast<void>(fast_float::from_chars(editText.data(), editText.data() + editText.size(), parsed));
-        event.number = parsed;
+        event.number = NumberText::parse(editText, true);
     } else {
         event.text = editText;
     }
