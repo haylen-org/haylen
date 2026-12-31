@@ -11,8 +11,167 @@ class WebExports:
     """The list of the symbols that the dynamic runtime of the web SDK exports to the side modules of the engine parts of plugins: every symbol that a static library of its tree needs and that no library of the tree defines, which is what the engine and its dependencies take from the C and C++ libraries of Emscripten. A prebuilt engine part reaches the engine through the tables of the plugin contract alone, so the C and C++ libraries are all that a side module imports from the runtime, and the link of the runtime exports each listed symbol that it defines. The names that the linked runtime really offers sit in the slice of the dynamic runtime of the web SDK, where `haylen plugin package` checks the imports of every side module against it."""
 
     FILE = "haylen-dynamic-exports.txt"
-    # The option that makes the linker export a symbol only when the runtime defines it.
+    # The option that makes the linker export a symbol that the runtime or one of the libraries that it links defines, which it then takes from that library.
     OPTION = "-Wl,--export-if-defined="
+    # The functions of the C library that every runtime offers, whether or not the engine calls them, since the code of plugins and of the libraries that they link calls them: the mathematics, in both precisions, the memory and the strings, the kinds of characters, the numbers in texts, the sorting and the formatting.
+    MATHEMATICS = frozenset(
+        [
+            "acos",
+            "acosh",
+            "asin",
+            "asinh",
+            "atan",
+            "atan2",
+            "atanh",
+            "cbrt",
+            "ceil",
+            "copysign",
+            "cos",
+            "cosh",
+            "erf",
+            "erfc",
+            "exp",
+            "exp2",
+            "expm1",
+            "fabs",
+            "fdim",
+            "floor",
+            "fma",
+            "fmax",
+            "fmin",
+            "fmod",
+            "frexp",
+            "hypot",
+            "ilogb",
+            "ldexp",
+            "lgamma",
+            "llrint",
+            "llround",
+            "log",
+            "log10",
+            "log1p",
+            "log2",
+            "logb",
+            "lrint",
+            "lround",
+            "modf",
+            "nan",
+            "nearbyint",
+            "nextafter",
+            "pow",
+            "remainder",
+            "remquo",
+            "rint",
+            "round",
+            "scalbln",
+            "scalbn",
+            "sin",
+            "sincos",
+            "sinh",
+            "sqrt",
+            "tan",
+            "tanh",
+            "tgamma",
+            "trunc",
+        ]
+    )
+    STRINGS = frozenset(
+        [
+            "memchr",
+            "memcmp",
+            "memcpy",
+            "memmove",
+            "memset",
+            "strcasecmp",
+            "strcat",
+            "strchr",
+            "strcmp",
+            "strcpy",
+            "strcspn",
+            "strdup",
+            "strlen",
+            "strncasecmp",
+            "strncat",
+            "strncmp",
+            "strncpy",
+            "strndup",
+            "strnlen",
+            "strpbrk",
+            "strrchr",
+            "strspn",
+            "strstr",
+            "strtok",
+            "strtok_r",
+        ]
+    )
+    GENERAL = frozenset(
+        [
+            "abort",
+            "abs",
+            "aligned_alloc",
+            "atof",
+            "atoi",
+            "atol",
+            "bsearch",
+            "calloc",
+            "free",
+            "isalnum",
+            "isalpha",
+            "iscntrl",
+            "isdigit",
+            "isgraph",
+            "islower",
+            "isprint",
+            "ispunct",
+            "isspace",
+            "isupper",
+            "isxdigit",
+            "labs",
+            "llabs",
+            "malloc",
+            "posix_memalign",
+            "qsort",
+            "rand",
+            "realloc",
+            "srand",
+            "strtod",
+            "strtof",
+            "strtol",
+            "strtoll",
+            "strtoul",
+            "strtoull",
+            "time",
+            "tolower",
+            "toupper",
+        ]
+    )
+    # The compiler calls the smaller forms by itself where a format prints no number with a fraction.
+    FORMATTING = frozenset(
+        [
+            "__small_fprintf",
+            "__small_printf",
+            "__small_sprintf",
+            "__small_vsnprintf",
+            "__small_vsprintf",
+            "fiprintf",
+            "fprintf",
+            "fwrite",
+            "iprintf",
+            "printf",
+            "putchar",
+            "puts",
+            "siprintf",
+            "snprintf",
+            "sprintf",
+            "sscanf",
+            "vsiprintf",
+            "vsniprintf",
+            "vsnprintf",
+            "vsprintf",
+            "vsscanf",
+        ]
+    )
+    C_LIBRARY = MATHEMATICS | {f"{name}f" for name in MATHEMATICS} | STRINGS | GENERAL | FORMATTING
     # What the dynamic linker of Emscripten gives every side module itself: its memory, its table, the bases of its data and functions, and the stack pointer, which the runtime exports without a name in the list.
     STACK = "__stack_pointer"
     LINKER = frozenset({"memory", "__indirect_function_table", "__memory_base", "__table_base", STACK})
@@ -21,7 +180,7 @@ class WebExports:
 
     @staticmethod
     def of(symbols: Iterable[EnginePartSymbols.Symbol]) -> tuple[str, ...]:
-        """The names that the libraries need and do not define, in order."""
+        """The names that the libraries need and do not define, with those that every runtime offers, in order."""
         needed = set()
         defined = set()
         for symbol in symbols:
@@ -29,7 +188,7 @@ class WebExports:
                 needed.add(symbol.name)
             else:
                 defined.add(symbol.name)
-        return tuple(sorted({*(needed - defined), *WebExports.TAGS}))
+        return tuple(sorted({*(needed - defined), *WebExports.TAGS, *WebExports.C_LIBRARY}))
 
     @staticmethod
     def offered(names: Iterable[str], runtime: Path) -> tuple[str, ...]:
@@ -59,5 +218,5 @@ class WebExports:
         if missing:
             lines = "\n".join(f'  It needs "{name}", which the dynamic runtime of the web SDK does not export.' for name in missing)
             raise BuildError(
-                f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part, since the dynamic runtime offers only the functions of the C and C++ libraries that the engine links:\n{lines}"
+                f"The {title} `{Repository.shown(file)}` cannot ship as a prebuilt engine part, since the dynamic runtime offers only a part of the C and C++ libraries. Bring the code of each one with the part or call another function:\n{lines}"
             )

@@ -11,11 +11,15 @@ class WebExportsTest:
     """The dynamic runtime of the web SDK exports to side modules what the libraries of its tree take from the C and C++ libraries, and the packaging of a plugin refuses a side module that imports anything else."""
 
     def test_lists_what_the_libraries_need_and_no_library_defines(self):
-        output = "libhaylen.a[engine.o]:\nmalloc U\nhaylen_web_frame T 0 4\nzstd_compress U\nlibhaylen-runtime.a[zstd.o]:\nzstd_compress T 0 8\nmemcpy U\n"
+        output = "libhaylen.a[engine.o]:\nstat U\nhaylen_web_frame T 0 4\nzstd_compress U\nlibhaylen-runtime.a[zstd.o]:\nzstd_compress T 0 8\nmemcpy U\n"
 
         names = WebExports.of(EnginePartSymbols.parse(output))
 
-        assert names == ("__c_longjmp", "__cpp_exception", "malloc", "memcpy")
+        assert set(names) - WebExports.C_LIBRARY == {"__c_longjmp", "__cpp_exception", "stat"}
+        assert list(names) == sorted(names)
+
+    def test_offers_the_mathematics_and_the_strings_that_no_library_of_the_engine_calls(self):
+        assert {"atan2f", "fmod", "strstr", "qsort"} <= set(WebExports.of([]))
 
     def test_writes_an_option_of_the_linker_for_each_name_and_reads_the_names_back(self, tmp_path: Path):
         path = tmp_path / WebExports.FILE
