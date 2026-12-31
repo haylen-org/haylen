@@ -35,8 +35,11 @@ std::shared_ptr<const Layout> LayoutCache::find(std::string_view text, const Sty
     math::ColorCheck::check(style.outlineColor, "outlineColor", "a text style");
     math::ColorCheck::check(style.shadowColor, "shadowColor", "a text style");
 
-    const auto found = index.find(makeKey(text, style));
+    ++lookups;
+    const Key key = makeKey(text, style);
+    const auto found = index.find(key);
     if (found == index.end()) {
+        growFor(key);
         return nullptr;
     }
 
@@ -62,7 +65,7 @@ std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const S
 // The layout of the text that comes stays however long it is, and the ones used longest ago leave until the others fit beside it.
 std::shared_ptr<const Layout> LayoutCache::store(std::string_view text, const Style& style) {
     const std::size_t taken = next->glyphs.capacity();
-    if (entries.size() < kCapacity) {
+    if (entries.size() < capacity) {
         add(text, style);
     } else {
         replaceOldest(text, style);
@@ -87,6 +90,7 @@ void LayoutCache::add(std::string_view text, const Style& style) {
 
 // A layout that something outside the cache still holds keeps its lists, and the next text is laid out in a new layout instead.
 void LayoutCache::replaceOldest(std::string_view text, const Style& style) {
+    noteDeparture(entries.back().key);
     auto slot = index.extract(entries.back().key);
     entries.splice(entries.begin(), entries, std::prev(entries.end()));
     Entry& entry = entries.front();
@@ -103,6 +107,28 @@ void LayoutCache::replaceOldest(std::string_view text, const Style& style) {
     slot.key() = entry.key;
     slot.mapped() = entries.begin();
     index.insert(std::move(slot));
+}
+
+void LayoutCache::noteDeparture(const Key& key) {
+    if (departed.empty()) {
+        departed.resize(kDepartedSlots);
+    }
+
+    const std::size_t hash = KeyHash{}(key);
+    departed[hash % kDepartedSlots] = {.hash = hash, .lookup = lookups};
+}
+
+void LayoutCache::growFor(const Key& key) noexcept {
+    if (departed.empty() || capacity >= kMostCapacity) {
+        return;
+    }
+
+    const std::size_t hash = KeyHash{}(key);
+    const Departed& left = departed[hash % kDepartedSlots];
+    if (left.hash == hash && left.lookup != 0 && lookups - left.lookup <= kSoon) {
+        capacity *= 2;
+        departed.assign(kDepartedSlots, {});
+    }
 }
 
 void LayoutCache::drop(std::list<Entry>::iterator entry) {

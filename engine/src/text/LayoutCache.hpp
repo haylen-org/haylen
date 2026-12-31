@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <list>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
@@ -13,7 +15,7 @@
 
 namespace haylen::text {
 
-// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once. Once the cache is full, a new layout takes the place of the one used longest ago with its key, its strings and, when nothing else holds that layout, its lists, and the cache keeps the storage the builder works in. Long texts count by their glyphs too, so a long text that changes in every frame keeps no more than `kMaxGlyphs`. Every entry starts with room for a text of `kLayoutRoom` bytes, so a new text of that length, such as the text of a label or a cell, lays out in whichever entry it takes without allocating.
+// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once. Once the cache is full, a new layout takes the place of the one used longest ago with its key, its strings and, when nothing else holds that layout, its lists, and the cache keeps the storage the builder works in. Long texts count by their glyphs too, so a long text that changes in every frame keeps no more than `kMaxGlyphs`. A screen that shows more texts than the cache holds asks again for layouts that just left, which doubles the room for entries, so its texts shape once too. Every entry starts with room for a text of `kLayoutRoom` bytes, so a new text of that length, such as the text of a label or a cell, lays out in whichever entry it takes without allocating.
 class LayoutCache final {
   public:
     // The most glyphs that the layouts have room for together, more than a screen of 4K full of small text shows.
@@ -34,6 +36,11 @@ class LayoutCache final {
     // The glyphs that the layouts have room for together.
     [[nodiscard]] std::size_t getGlyphRoom() const noexcept {
         return glyphRoom;
+    }
+
+    // The most layouts that the cache keeps now.
+    [[nodiscard]] std::size_t getCapacity() const noexcept {
+        return capacity;
     }
 
   private:
@@ -73,7 +80,19 @@ class LayoutCache final {
         std::size_t glyphRoom = 0;
     };
 
-    static constexpr std::size_t kCapacity = 512;
+    // A layout that left, by the hash of its key, and the count of the lookups then.
+    struct Departed {
+        std::size_t hash = 0;
+        std::uint64_t lookup = 0;
+    };
+
+    static constexpr std::size_t kFirstCapacity = 512;
+    static constexpr std::size_t kMostCapacity = 4096;
+
+    // The slots of the layouts that left, each for the hashes that share it, and the lookups within which a layout that is asked for again left too early.
+    static constexpr std::size_t kDepartedSlots = 4096;
+    static constexpr std::uint64_t kSoon = 4 * kMostCapacity;
+
     static constexpr std::size_t kLayoutRoom = 32;
 
     // The most glyphs that a layout has room for that the next text takes over, so a short text never holds the room of a long one.
@@ -87,10 +106,17 @@ class LayoutCache final {
     void replaceOldest(std::string_view text, const Style& style);
     void drop(std::list<Entry>::iterator entry);
 
+    // Remembers that the layout of a key leaves to make room, and doubles the capacity for a key whose layout left a moment ago.
+    void noteDeparture(const Key& key);
+    void growFor(const Key& key) noexcept;
+
     const FontFamily* family;
     Font* font;
     std::list<Entry> entries;
     std::size_t glyphRoom = 0;
+    std::size_t capacity = kFirstCapacity;
+    std::uint64_t lookups = 0;
+    std::vector<Departed> departed;
     std::unordered_map<Key, std::list<Entry>::iterator, KeyHash> index;
     LayoutBuilder::Workspace workspace;
 

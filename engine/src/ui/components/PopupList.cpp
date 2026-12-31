@@ -37,6 +37,7 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
     const std::array<float, 4> radii = Surfaces::getRadii(rowRadius);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
+    const std::optional<math::Rect2D> clip = context.getClip();
     std::optional<std::string> picked;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
@@ -50,15 +51,9 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        if (!item.enabled) {
-            painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
-        }
-
-        ListRow::paintHighlight(painter, context, row, state.state, item.id == current, radii);
-        ListRow::paintContent(painter, context, row, item);
-
-        if (!item.enabled) {
-            painter.popOpacity();
+        // The rows of a long menu that lie outside its frame draw nothing.
+        if (!clip || row.intersects(*clip)) {
+            paintRow(painter, context, row, item, state.state, item.id == current, radii);
         }
 
         context.endDisabled();
@@ -78,6 +73,19 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, const
     }
 
     return picked;
+}
+
+void PopupList::paintRow(Painter& painter, Context& context, const math::Rect2D& row, const ChoiceItem& item, InteractionState state, bool selected, const std::array<float, 4>& radii) {
+    if (!item.enabled) {
+        painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
+    }
+
+    ListRow::paintHighlight(painter, context, row, state, selected, radii);
+    ListRow::paintContent(painter, context, row, item);
+
+    if (!item.enabled) {
+        painter.popOpacity();
+    }
 }
 
 // A row is a touch target as tall as a button at least, so a finger picks one as surely as it presses a control.

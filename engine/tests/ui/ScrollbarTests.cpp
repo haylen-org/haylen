@@ -9,6 +9,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -112,20 +113,6 @@ class ScrollbarTest : public ::testing::Test, public test::UiFixture {
         }
 
         return found ? std::optional(math::Rect2D::fromMinMax(low, high)) : std::nullopt;
-    }
-
-    // The top of the first shape the UI drew in a color in the last frame, wherever its area clipped it, such as a row that a popup scrolled out of sight.
-    [[nodiscard]] std::optional<float> findDrawnTop(std::uint32_t color) {
-        std::optional<float> top;
-        const DrawListPlayer::Drawn drawn = inspect(getUi());
-        for (const graphics2d::Shape2D& shape : drawn.shapes) {
-            const std::uint32_t packed = shape.color.toRgba8();
-            if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0) {
-                top = std::min(top.value_or(shape.bounds.y), shape.bounds.y);
-            }
-        }
-
-        return top;
     }
 
     // Returns a height in UI units on the pixels of the screen: a fixed height rounds to the nearest pixel, as the layout rounds the edges of every node, and the height that content measures rounds up.
@@ -512,10 +499,31 @@ TEST_F(ScrollbarTest, ScrollsTheRowsOfALongComboWithoutABar) {
     EXPECT_EQ(getUi().getBackend().getFades().front().edges.top, 0.0F);
     EXPECT_EQ(getUi().getBackend().getFades().front().edges.bottom, 1.0F);
 
-    // The selected first row moves up by the offset of the rows.
-    const std::optional<float> start = findDrawnTop(kRowColor);
-    ASSERT_TRUE(start.has_value());
-    const auto scrolled = [&] { return *start - findDrawnTop(kRowColor).value_or(*start); };
+    // Only the rows that show draw, so the first of them after the selected one, whose text the field shows too, tells the offset of the rows.
+    // clang-format off
+    const auto findChoice = [&](int from) {
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        for (int choice = from; choice <= 120; ++choice) {
+            const auto found = std::ranges::find(drawn.texts, "Choice " + std::to_string(choice), &DrawListPlayer::DrawnText::content);
+            if (found != drawn.texts.end()) {
+                return std::pair(choice, found->origin.y);
+            }
+        }
+
+        throw std::logic_error("The popup draws no choice.");
+    };
+    // clang-format on
+    const auto [second, start] = findChoice(2);
+    ASSERT_EQ(second, 2);
+    const float height = findChoice(3).second - start;
+    const float top = start;
+    // clang-format off
+    const auto scrolled = [&] {
+        const auto [choice, place] = findChoice(2);
+        return top + height * static_cast<float>(choice - 2) - place;
+    };
+    // clang-format on
+    EXPECT_LT(inspect(getUi()).texts.size(), 60U);
     wheel(popup.getCenter(), -1.0F);
     frames(30);
     const float wheeled = scrolled();

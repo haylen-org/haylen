@@ -55,4 +55,27 @@ TEST_F(LayoutCacheTest, KeepsABoundedRoomForLongTextsThatChange) {
     EXPECT_LT(cache.getGlyphRoom(), LayoutCache::kMaxGlyphs / 4);
 }
 
+// A map with more names than the cache first holds shapes each of them once, and not all of them again in every frame, while texts that never come back leave the cache at its size.
+TEST_F(LayoutCacheTest, HoldsEveryTextOfAScreenThatDrawsThemInEachFrame) {
+    const std::size_t first = cache.getCapacity();
+    for (std::size_t score = 0; score < first * 4; ++score) {
+        static_cast<void>(cache.layout("Score " + std::to_string(score), style));
+    }
+
+    EXPECT_EQ(cache.getCapacity(), first);
+
+    std::vector<std::shared_ptr<const Layout>> names(first * 3);
+    std::size_t shaped = 0;
+    for (int frame = 0; frame < 6; ++frame) {
+        shaped = 0;
+        for (std::size_t city = 0; city < names.size(); ++city) {
+            std::shared_ptr<const Layout> drawn = cache.layout("City " + std::to_string(city), style);
+            shaped += drawn != names[city] ? 1 : 0;
+            names[city] = std::move(drawn);
+        }
+    }
+
+    EXPECT_EQ(shaped, 0U);
+}
+
 } // namespace haylen::text
