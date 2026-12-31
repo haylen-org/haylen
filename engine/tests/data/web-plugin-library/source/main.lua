@@ -9,11 +9,9 @@ local scene = require('haylen.scene')
 local LibraryCheck = {}
 
 function LibraryCheck.ask()
-    local answered, answer = pcall(function()
-        return plugin.doubleAsync(21):await()
-    end)
-    if not answered then
-        log.info('No engine part answered: ' .. answer.message)
+    local answer, failure = plugin.doubleAsync(21):await()
+    if failure then
+        log.info('No engine part answered: ' .. failure.message)
         return
     end
 
