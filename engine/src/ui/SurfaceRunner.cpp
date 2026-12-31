@@ -188,7 +188,7 @@ void SurfaceRunner::draw(const GuiHost& host, ImageLibrary& images, graphics2d::
     collectGuis(host);
     std::ranges::sort(drawn, [](const std::shared_ptr<const GuiHost::Mounted>& lhs, const std::shared_ptr<const GuiHost::Mounted>& rhs) { return std::tie(lhs->layer, lhs->order) < std::tie(rhs->layer, rhs->order); });
 
-    // Collections bind their cells before anything draws, where Lua may run.
+    // Collections bind the cells ahead of their view before anything draws.
     for (const std::shared_ptr<const GuiHost::Mounted>& entry : drawn) {
         if (entry->gui->isVisible() && host.isMounted(*entry->gui)) {
             entry->gui->prepare(*context);

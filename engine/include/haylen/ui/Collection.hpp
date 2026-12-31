@@ -205,7 +205,7 @@ class Collection : public Component {
         }
     };
 
-    // Fills a cell after the declared bindings each time the cell receives an item, given the cell and the index of the item. Binders run before the GUIs draw, where Lua may run.
+    // Fills a cell after the declared bindings each time the cell receives an item, given the cell and the index of the item. The binders of the items ahead of the view run before the GUIs draw, and those of the items that a jump brings as the collection draws.
     using Binder = std::function<void(CollectionCell& cell, std::size_t index)>;
 
     Collection();

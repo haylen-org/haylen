@@ -134,7 +134,7 @@ class GuiHost final {
     // Lays out again, before the scenes update, the GUIs of the screen that drew in the last frame once the screen or what their nodes read changed, so an app reads the bounds of this frame. Anchored GUIs wait for their anchors, which place them as they draw.
     void layoutAhead();
 
-    // Starts the drawing of the frame, once before its first view, and lets the collections of the GUIs bind their cells, where Lua may run.
+    // Starts the drawing of the frame, once before its first view, and lets the collections of the GUIs bind the cells ahead of their view.
     void beginDraw();
 
     // Draws the GUIs of a view that leaves through a transition into the image of its view, the GUIs of the scenes that a loading view covers, before it draws, and the GUIs of the current view, which ends the drawing of the frame and draws every layer of the UI.

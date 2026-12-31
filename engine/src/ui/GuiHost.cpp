@@ -252,7 +252,7 @@ std::optional<math::Rect2D> GuiHost::findAreaClip(const Mounted& entry) const {
     return clip;
 }
 
-// Collections bind their cells and run their binders before anything draws, where Lua may run. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
+// Collections bind the cells ahead of their view and run their binders before anything draws. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
 void GuiHost::prepareGuis() {
     preparing.clear();
     for (const std::shared_ptr<Mounted>& entry : guis) {
