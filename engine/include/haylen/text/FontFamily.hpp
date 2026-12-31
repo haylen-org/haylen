@@ -31,12 +31,13 @@ class FontFamily final {
         bool pluginShapers = true;
     };
 
-    // The face that draws a style, the styles it must synthesize because the family lacks the real face, and whether a font of the system that draws the character is still to come.
+    // The face that draws a style, the styles it must synthesize because the family lacks the real face, whether a font of the system that draws the character is still to come, and whether the character keeps an empty place until the first lookup of it ends.
     struct Selection {
         Font* font = nullptr;
         bool syntheticBold = false;
         bool syntheticItalic = false;
         bool loading = false;
+        bool blank = false;
     };
 
     explicit FontFamily(Faces familyFaces);

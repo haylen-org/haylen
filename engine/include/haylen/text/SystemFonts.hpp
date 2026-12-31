@@ -20,16 +20,24 @@ class SystemFonts final {
         std::shared_ptr<Font> font;
     };
 
-    // Asks for the font of the system that draws the code point, unless it was asked for before, and returns whether its answer is still to come.
+    // Asks for the font of the system that draws the code point, unless it was asked for before, and returns whether its answer is still to come, also from a lookup that failed and runs again later.
     bool request(char32_t codePoint);
+
+    // Whether the first lookup of the code point still runs, so its text keeps an empty place instead of the missing glyph.
+    [[nodiscard]] bool isLookingUp(char32_t codePoint) const {
+        return pending.contains(codePoint);
+    }
 
     // Moves the code points asked for since the last call into `codePoints`, which the engine then looks up.
     void takeRequests(std::vector<char32_t>& codePoints);
 
-    // Ends the lookup of the code points, whose faces arrived through `add` or that no font of the system draws.
+    // Ends the lookup of the code points, whose faces arrived through `add` or that no font of the system draws, and counts a new revision when the place of one was empty until now.
     void finish(std::span<const char32_t> codePoints);
 
-    // Asks again for code points whose lookup failed, without a wait, since their text already drew the missing glyph, so it lays out again only once a face arrives.
+    // Tells that the lookup of the code points failed after it ended and runs again later, so their text draws the missing glyph and lays out again once a face arrives.
+    void postpone(std::span<const char32_t> codePoints);
+
+    // Asks again for code points whose lookup failed.
     void askAgain(std::span<const char32_t> codePoints);
 
     // Adds a face that a lookup found and counts a new revision, so families lay their text out again.
@@ -44,7 +52,7 @@ class SystemFonts final {
         return faces;
     }
 
-    // Grows each time a face arrives.
+    // Grows each time a face arrives or a first lookup ends.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision;
     }
@@ -59,6 +67,7 @@ class SystemFonts final {
     std::vector<std::string> refused;
     std::unordered_set<char32_t> asked;
     std::unordered_set<char32_t> pending;
+    std::unordered_set<char32_t> postponed;
     std::vector<char32_t> requests;
     std::uint64_t revision = 0;
 };

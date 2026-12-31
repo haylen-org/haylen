@@ -343,6 +343,13 @@ void LayoutBuilder::shapeRun(const Source& source, std::size_t begin, std::size_
         piece.ascent = std::max(ascent, -inkTop);
         piece.descent = std::max(drawing.getLineHeight(font.size) - ascent, inkBottom);
         piece.space = std::ranges::all_of(codePoints, &Segmenter::isSpace);
+
+        // The place of a letter whose font is still looked up stays empty.
+        if (face.blank) {
+            glyphs.resize(piece.firstGlyph);
+            piece.glyphCount = 0;
+        }
+
         pieces.push_back(std::move(piece));
     }
 }
@@ -420,7 +427,7 @@ void LayoutBuilder::shape(const Source& source, const BidiParagraph& bidi, std::
         }
 
         // A run ends before an object, a line break, or a change of style, font, level or script.
-        const bool continues = index > runBegin && !object && !lineBreak && face.font == runFace.font && source.styles[index] == source.styles[runBegin] && bidi.getLevel(index) == bidi.getLevel(runBegin) && scripts[index] == scripts[runBegin];
+        const bool continues = index > runBegin && !object && !lineBreak && face.font == runFace.font && face.blank == runFace.blank && source.styles[index] == source.styles[runBegin] && bidi.getLevel(index) == bidi.getLevel(runBegin) && scripts[index] == scripts[runBegin];
         if (!continues && index > runBegin && runFace.font != nullptr) {
             shaped.clear();
             shapeRun(source, runBegin, index, runFace, bidi.getLevel(runBegin), scripts[runBegin], shaped, glyphs);

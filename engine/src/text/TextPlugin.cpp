@@ -376,6 +376,7 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup>
     if (!lookup.isOk()) {
         core::Log::warning("The fonts of the system could not be looked up: {}", lookup.getFailure().message);
         systemFonts.finish(requested);
+        systemFonts.postpone(requested);
         retrySystemFonts(requested);
         return;
     }
@@ -397,6 +398,7 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup>
 
     systemFonts.finish(requested);
     if (!looked.unread.empty()) {
+        systemFonts.postpone(looked.unread);
         retrySystemFonts(looked.unread);
     } else if (!looked.faces.empty()) {
         retryPause = kFirstPause;
@@ -409,14 +411,14 @@ void TextPlugin::retrySystemFonts(std::span<const char32_t> codePoints) {
     retryPause = std::min(retryPause * 2, kLongestPause);
 }
 
-// The splash screen covers the frames whose glyphs still show their first pictures, and the first frame that the app shows is sharp.
+// The splash screen covers the frames whose glyphs still show their first pictures or whose letters wait for a font of the system, and the first frame that the app shows is whole and sharp.
 void TextPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
     if (!stage.drawing) {
         return;
     }
 
     appShown = appShown || engine.isFrameComplete();
-    if (!appShown && glyphFields->isWaiting()) {
+    if (!appShown && (glyphFields->isWaiting() || library.getSystemFonts()->isWaiting())) {
         engine.getFrames().markIncomplete();
     }
 

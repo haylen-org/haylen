@@ -10,7 +10,7 @@ bool SystemFonts::request(char32_t codePoint) {
         requests.push_back(codePoint);
     }
 
-    return pending.contains(codePoint);
+    return pending.contains(codePoint) || postponed.contains(codePoint);
 }
 
 void SystemFonts::takeRequests(std::vector<char32_t>& codePoints) {
@@ -19,9 +19,19 @@ void SystemFonts::takeRequests(std::vector<char32_t>& codePoints) {
 }
 
 void SystemFonts::finish(std::span<const char32_t> codePoints) {
+    bool empty = false;
     for (const char32_t codePoint : codePoints) {
-        pending.erase(codePoint);
+        empty = pending.erase(codePoint) > 0 || empty;
+        postponed.erase(codePoint);
     }
+
+    if (empty) {
+        ++revision;
+    }
+}
+
+void SystemFonts::postpone(std::span<const char32_t> codePoints) {
+    postponed.insert(codePoints.begin(), codePoints.end());
 }
 
 void SystemFonts::askAgain(std::span<const char32_t> codePoints) {

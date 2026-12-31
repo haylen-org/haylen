@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 #include "haylen/text/FontFamily.hpp"
@@ -44,13 +45,14 @@ class SystemFontTest : public ::testing::Test {
     test::EngineFixture fixture;
 };
 
-// The family draws the missing glyph of its face while the font of the system loads off the frame thread, and lays the text out again with it once it arrives, having read its file once for the whole word.
+// The letters keep empty places while the font of the system loads off the frame thread, and the family lays the text out again with it once it arrives, having read its file once for the whole word.
 TEST_F(SystemFontTest, DrawsWhatNoFontOfTheFamilyHoldsWithTheFontOfTheSystem) {
     const std::shared_ptr<FontFamily> family = defaultFamily();
     const Style style{.size = 32.0F};
     const std::shared_ptr<const Layout> waiting = family->layout("日本語", style);
     EXPECT_TRUE(waiting->waitingForFonts);
-    EXPECT_EQ(waiting->looks[waiting->glyphs[0].look].font, fixture.engine().getService<FontLibrary>().getDefaultFont().get());
+    EXPECT_TRUE(waiting->glyphs.empty());
+    EXPECT_GT(waiting->size.x, 0.0F);
 
     settle();
     ASSERT_EQ(systemFonts().getFaces().size(), 1U);
@@ -66,12 +68,15 @@ TEST_F(SystemFontTest, DrawsWhatNoFontOfTheFamilyHoldsWithTheFontOfTheSystem) {
     }
 }
 
-// A character that no font of the system draws is looked up once, and its text keeps the missing glyph of the face without waiting again.
+// A character that no font of the system draws is looked up once, and its text draws the missing glyph of the face from then on without waiting again.
 TEST_F(SystemFontTest, LooksEveryCharacterUpOnce) {
     const std::shared_ptr<FontFamily> family = defaultFamily();
     const Style style{.size = 32.0F};
     EXPECT_TRUE(family->layout("한", style)->waitingForFonts);
     settle();
+    const std::shared_ptr<const Layout> missing = family->layout("한", style);
+    EXPECT_FALSE(missing->waitingForFonts);
+    EXPECT_EQ(missing->glyphs.size(), 1U);
     EXPECT_FALSE(family->layout("한한", style)->waitingForFonts);
     fixture.frames(3);
     EXPECT_EQ(fixture.device().getSystemFontLookups(), 1);
@@ -118,13 +123,19 @@ TEST_F(SystemFontTest, TriesAFaceAgainThatTheSystemDidNotHandOver) {
     settle();
     EXPECT_TRUE(systemFonts().getFaces().empty());
 
+    // The text shows the missing glyph meanwhile, also one that first draws after the lookup failed.
+    EXPECT_EQ(family->layout("กน", {.size = 32.0F})->glyphs.size(), 2U);
+    EXPECT_EQ(family->layout("นก", {.size = 32.0F})->glyphs.size(), 2U);
+
     std::vector<std::uint8_t> thai = test::FontCollection::read("noto-sans-thai-regular.ttf");
     test::TestFiles::write(file, thai);
     ASSERT_TRUE(fixture.frameUntil([this] { return !systemFonts().getFaces().empty(); }));
-    const std::shared_ptr<const Layout> drawn = family->layout("กน", {.size = 32.0F});
-    ASSERT_EQ(drawn->glyphs.size(), 2U);
-    for (const Layout::Glyph& glyph : drawn->glyphs) {
-        EXPECT_EQ(drawn->looks[glyph.look].font, systemFonts().getFaces()[0].font.get());
+    for (const std::string_view text : {"กน", "นก"}) {
+        const std::shared_ptr<const Layout> drawn = family->layout(text, {.size = 32.0F});
+        ASSERT_EQ(drawn->glyphs.size(), 2U);
+        for (const Layout::Glyph& glyph : drawn->glyphs) {
+            EXPECT_EQ(drawn->looks[glyph.look].font, systemFonts().getFaces()[0].font.get());
+        }
     }
 }
 

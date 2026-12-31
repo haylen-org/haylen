@@ -373,6 +373,8 @@ haylen::text::FontFamily::Faces::systemFonts field std::shared_ptr<SystemFonts> 
 haylen::text::FontFamily::FontFamily(Faces) -> void
 haylen::text::FontFamily::FontFamily(const FontFamily &) -> void
 haylen::text::FontFamily::Selection class
+haylen::text::FontFamily::Selection::blank field bool
+haylen::text::FontFamily::Selection::blank field bool default false
 haylen::text::FontFamily::Selection::font field Font *
 haylen::text::FontFamily::Selection::font field Font * default nullptr
 haylen::text::FontFamily::Selection::loading field bool
@@ -1239,7 +1241,9 @@ haylen::text::SystemFonts::finish(std::span<const char32_t>) -> void
 haylen::text::SystemFonts::getFaces() -> std::span<const Face> const
 haylen::text::SystemFonts::getKnownNames() -> std::vector<std::string> const
 haylen::text::SystemFonts::getRevision() -> std::uint64_t const
+haylen::text::SystemFonts::isLookingUp(char32_t) -> bool const
 haylen::text::SystemFonts::isWaiting() -> bool const
+haylen::text::SystemFonts::postpone(std::span<const char32_t>) -> void
 haylen::text::SystemFonts::refuse(std::string) -> void
 haylen::text::SystemFonts::request(char32_t) -> bool
 haylen::text::SystemFonts::takeRequests(std::vector<char32_t> &) -> void

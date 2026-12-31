@@ -583,6 +583,10 @@ class Ui final {
     // The family of each name of the font library as the UI last saw it with the revision of its fonts, and the revision of the library then.
     std::map<std::string, ShownFamily, std::less<>> shownFamilies;
     std::optional<std::uint64_t> libraryRevision;
+
+    // Counts every change of the fonts that the GUIs show, which only grows, while the revisions of the families start again with each new family.
+    std::uint64_t fontChanges = 0;
+    std::uint64_t systemFontsRevision = 0;
     std::uint64_t layoutSources = 0;
     double elapsed = 0.0;
 

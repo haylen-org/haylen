@@ -17,8 +17,10 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
+#include "haylen/text/SystemFonts.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "support/TestPaths.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -71,6 +73,18 @@ TEST_F(LabelTest, KeepsTheLinesOfATextThatDoesNotWrapInsideTheLabel) {
     const std::vector<math::Rect2D> centered = drawText();
     ASSERT_EQ(centered.size(), 1U);
     EXPECT_NEAR(centered.front().getCenter().y, getBounds(*gui, "lines").getCenter().y, line * 0.25F);
+}
+
+// The name that a player wrote in Japanese shows in a label that nothing changes, once the font of the system that draws it arrived, and the label takes the width of its letters.
+TEST_F(LabelTest, ShowsTheLettersOfAFontOfTheSystemOnceItArrives) {
+    getFixture().device().addSystemFont(U"日本語", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
+    auto gui = mount(R"({"kind": "row", "children": [{"kind": "label", "id": "name", "text": "日本語"}]})");
+    text::FontLibrary& library = getEngine().getService<text::FontLibrary>();
+    ASSERT_TRUE(getFixture().frameUntil([&library] { return !library.getSystemFonts()->getFaces().empty(); }));
+    frames(2);
+    const float size = getUi().getTheme().getFont(Theme::Font::Body).size;
+    EXPECT_GT(getBounds(*gui, "name").width, size * 2.5F);
+    EXPECT_FALSE(drawText().empty());
 }
 
 // The padding of the style of a label takes room around its text and keeps the text inside it, whether the lines wrap from the top or sit in the middle.

@@ -453,7 +453,7 @@ std::shared_ptr<haylen::text::Font> FontBinding::findFace(const haylen::text::Fo
 }
 
 int FontBinding::pushSelection(lua_State* L, const haylen::text::FontFamily& family, const haylen::text::FontFamily::Selection& selection) {
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 5);
     lua::Stack::push(L, findFace(family, selection.font));
     lua_setfield(L, -2, "font");
     lua::Stack::push(L, selection.syntheticBold);
@@ -462,6 +462,8 @@ int FontBinding::pushSelection(lua_State* L, const haylen::text::FontFamily& fam
     lua_setfield(L, -2, "syntheticItalic");
     lua::Stack::push(L, selection.loading);
     lua_setfield(L, -2, "loading");
+    lua::Stack::push(L, selection.blank);
+    lua_setfield(L, -2, "blank");
     return 1;
 }
 

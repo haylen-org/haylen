@@ -1396,11 +1396,7 @@ std::shared_ptr<const ui::Theme> Ui::findVariantTheme() const {
 }
 
 void Ui::noticeLayoutSources() {
-    std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0) + context->getTextRevision() + context->getTextRegistry()->getIconRevision();
-    for (const auto& [name, shown] : shownFamilies) {
-        sources += shown.revision;
-    }
-
+    const std::uint64_t sources = images->getRevision() + images->getArrivals() + libraryRevision.value_or(0) + fontChanges + context->getTextRevision() + context->getTextRegistry()->getIconRevision();
     if (sources != layoutSources) {
         layoutSources = sources;
         context->changeLayoutEnvironment();
@@ -1582,7 +1578,7 @@ void Ui::reloadChangedFiles(std::span<const std::string> paths) {
     }
 }
 
-// The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took lays the GUIs out again, through the sources of their layout.
+// The library lists its names only when one starts or stops answering, so a frame that changes no family reads only the revisions of the families it shows. A family that hot reload read again or a name that another family took lays the GUIs out again, through the sources of their layout, and so does a font of the system that arrived for letters that no family holds.
 void Ui::syncFonts(core::Engine& engine) {
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     if (library.getRevision() != libraryRevision) {
@@ -1592,14 +1588,22 @@ void Ui::syncFonts(core::Engine& engine) {
             ShownFamily& shown = shownFamilies[name];
             if (shown.family.lock() != family) {
                 shown = ShownFamily{.family = family, .revision = family->getRevision()};
+                ++fontChanges;
             }
         }
     }
 
     for (auto& [name, shown] : shownFamilies) {
-        if (const std::shared_ptr<text::FontFamily> family = shown.family.lock()) {
+        const std::shared_ptr<text::FontFamily> family = shown.family.lock();
+        if (family != nullptr && shown.revision != family->getRevision()) {
             shown.revision = family->getRevision();
+            ++fontChanges;
         }
+    }
+
+    if (const std::uint64_t revision = library.getSystemFonts()->getRevision(); revision != systemFontsRevision) {
+        systemFontsRevision = revision;
+        ++fontChanges;
     }
 }
 

@@ -122,9 +122,10 @@ FontFamily::Selection FontFamily::resolve(const Selection& face, std::u32string_
         return fallback(letter);
     }
 
-    // No font holds the letter, so the family asks the fonts of the system for one and draws the missing glyph of the face until it arrives.
+    // No font holds the letter, so the family asks the fonts of the system for one. The letter keeps an empty place while the first lookup runs, since the box of a missing glyph for a few frames reads as a broken letter, and draws that box once no font came.
     Selection missing = face;
     missing.loading = faces.systemFonts && faces.systemFonts->request(cluster.front());
+    missing.blank = missing.loading && faces.systemFonts->isLookingUp(cluster.front());
     return missing;
 }
 

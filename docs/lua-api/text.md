@@ -725,7 +725,7 @@ print(family.regular.nativeSize, family.bold, family.italic, family.boldItalic, 
 
 ### family:select(style)
 
-Returns the face that draws a style as one table: the `font`, and `syntheticBold` and `syntheticItalic`, which tell whether bold and italic are synthesized because the family lacks the real face. Its `loading` is `false`, since a face of the family never waits for the fonts of the system. The table `style` takes `bold`, `italic` and `mono`.
+Returns the face that draws a style as one table: the `font`, and `syntheticBold` and `syntheticItalic`, which tell whether bold and italic are synthesized because the family lacks the real face. Its `loading` and `blank` are `false`, since a face of the family never waits for the fonts of the system. The table `style` takes `bold`, `italic` and `mono`.
 
 ```lua
 local text = require('haylen.text')
@@ -737,7 +737,7 @@ print(face.font == family.regular, face.syntheticBold, face.syntheticItalic) -- 
 
 ### family:resolve(character, style)
 
-Returns the font that draws `character` in a style, as the table `{font, syntheticBold, syntheticItalic, loading}` of [`family:select`](#familyselectstyle), whose `loading` tells whether a font of the system that draws it is still loading. The font is the first of these that fits:
+Returns the font that draws `character` in a style, as the table `{font, syntheticBold, syntheticItalic, loading, blank}` of [`family:select`](#familyselectstyle). Its `loading` tells whether a font of the system that draws it is still to come, and its `blank` whether the text keeps an empty place for it meanwhile, until the first search ends. The font is the first of these that fits:
 
 - For a character that shows as an emoji, by default or through U+FE0F, the first of the fonts below that draws it as a color glyph, and for one that U+FE0E asks to show as text, the first that draws it in the color of the text.
 - The selected face, when it has a glyph for every code point of the character.
