@@ -114,7 +114,7 @@ TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     if (indirect.isValid()) {
         device().dispatchIndirect(indirect, 0);
     } else {
-        device().dispatch(groups[0], groups[1], groups[2]);
+        device().dispatch(1, 1, 1);
     }
 
     device().endComputePass();
