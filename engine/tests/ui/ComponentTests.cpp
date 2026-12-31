@@ -429,6 +429,35 @@ TEST_F(ComponentTest, GivesKindsThatFillTheirWidthAFiniteWidthInAHorizontalScrol
     EXPECT_EQ(getBounds(*gui, "list").width, width);
 }
 
+// A section that closes shows in every frame in which the layout still keeps its room, so nothing flashes under the finger.
+TEST_F(ComponentTest, DrawsASectionUntilItsRoomIsGone) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "accordion", "id": "questions", "items": [{"id": "a", "text": "First"}], "expanded": ["a"], "children": [{"kind": "label", "text": "Answer"}]},
+        {"kind": "label", "id": "after", "text": "After"}
+    ]})");
+    // clang-format on
+    frames(2);
+    const float open = getBounds(*gui, "after").y;
+    const math::Rect2D header = getBounds(*gui, "questions");
+    pointer(platform::Event::Type::MouseMove, {header.getCenter().x, header.y + 8.0F});
+    frames();
+    pointer(platform::Event::Type::MouseDown, {header.getCenter().x, header.y + 8.0F});
+    frames();
+    pointer(platform::Event::Type::MouseUp, {header.getCenter().x, header.y + 8.0F});
+    int shown = 0;
+    for (int frame = 0; frame < 4; ++frame) {
+        frames();
+        if (getBounds(*gui, "after").y == open) {
+            EXPECT_NO_THROW(static_cast<void>(test::UiFixture::findDrawnText(getUi(), "Answer"))) << frame;
+            ++shown;
+        }
+    }
+
+    EXPECT_LT(shown, 4);
+    EXPECT_THROW(static_cast<void>(test::UiFixture::findDrawnText(getUi(), "Answer")), std::logic_error);
+}
+
 // A splitter measures its children at the shares of its width they draw at, and a stacked splitter makes room for both.
 TEST_F(ComponentTest, MeasuresSplitterChildrenAtTheirShares) {
     const std::string text = "A long line of text that wraps across the half of the splitter it gets, several times over, before the other half starts.";

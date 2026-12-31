@@ -99,7 +99,7 @@ void Accordion::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds
     }
 }
 
-// The headers and sections draw where the layout placed them, and a section that the person opens shows once the layout places it in the next frame, while one that closes stops drawing at once.
+// The headers and sections draw where the layout placed them, and a section that the person opens shows once the layout places it in the next frame, while one that closes draws until the layout takes its room away, so no frame shows an empty place.
 void Accordion::render(Context& context, const math::Rect2D& bounds) {
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     // The focus goes to the first item that can open.
@@ -136,7 +136,7 @@ void Accordion::render(Context& context, const math::Rect2D& bounds) {
         }
 
         Component* section = getSection(index);
-        if (section != nullptr && rows[index].open && expanded.contains(item.id)) {
+        if (section != nullptr && rows[index].open) {
             section->draw(context);
         }
     }
